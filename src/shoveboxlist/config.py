@@ -16,12 +16,13 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any, Callable
 
-from django.db import models
+from django import forms
+from django.db import models, transaction
 from django.shortcuts import get_object_or_404
-from django.urls import path
+from django.urls import path, reverse
 from django.utils import formats
 
-from .tree import build_tree, dotted
+from .tree import build_tree, dotted, normalize_levels, shove
 
 _registry: dict[str, type["ShoveboxConfig"]] = {}
 
@@ -60,6 +61,7 @@ class Column:
         align: str | None = None,
         decimals: int | None = None,
         show_value: bool = False,
+        editable: bool = True,
         subtotal: bool = False,
         total: bool = False,
     ):
@@ -71,9 +73,11 @@ class Column:
         self.align = align                  # "start" | "end"; numbers default to "end"
         self.decimals = decimals
         self.show_value = show_value        # for choice fields: show the stored value, not the label
+        self.editable = editable
         self.subtotal = subtotal            # show the branch sum on records with children
         self.total = total                  # show the grand total in the footer
         self.field: models.Field | None = None
+        self.input_kind = "text"            # "text" | "number" | "select"
 
     def bind(self, model: type[models.Model]) -> None:
         self.field = model._meta.get_field(self.name)
@@ -84,6 +88,12 @@ class Column:
             self.align = "end" if numeric and not self.field.choices else "start"
         if self.decimals is None and isinstance(self.field, models.DecimalField):
             self.decimals = self.field.decimal_places
+        if self.field.choices:
+            self.input_kind = "select"
+        elif numeric:
+            self.input_kind = "number"
+        if not self.field.editable:
+            self.editable = False
 
     @property
     def track(self) -> str:
@@ -99,6 +109,16 @@ class Column:
             classes.append("is-end")
         return " ".join(classes)
 
+    @property
+    def maxlength(self) -> int | None:
+        return getattr(self.field, "max_length", None)
+
+    @property
+    def step(self) -> str:
+        if isinstance(self.field, models.DecimalField):
+            return "any"
+        return "1"
+
     def visible(self, recordtype: str) -> bool:
         return self.visible_for is None or recordtype in self.visible_for
 
@@ -110,6 +130,17 @@ class Column:
             return str(getattr(item, f"get_{self.name}_display")())
         return format_value(self.raw(item), self.decimals)
 
+    def input_value(self, item: Any) -> str:
+        value = self.raw(item)
+        return "" if value is None else str(value)
+
+    def options(self, item: Any) -> list[tuple[str, str, bool]]:
+        current = self.input_value(item)
+        return [
+            (str(value), str(value) if self.show_value else str(label), str(value) == current)
+            for value, label in self.field.flatchoices
+        ]
+
 
 class Computed(Column):
     """A value computed from the record: a model property or a function."""
@@ -119,6 +150,7 @@ class Computed(Column):
     def __init__(self, name: str, func: Callable[[Any], Any] | None = None, **kwargs):
         kwargs.setdefault("align", "end")
         kwargs.setdefault("decimals", 2)
+        kwargs["editable"] = False
         super().__init__(name, **kwargs)
         self.func = func
 
@@ -137,6 +169,12 @@ class Cell:
     visible: bool = True
     css: str = ""
     span: int = 1            # > 1: the shrinkable cell also takes the hidden cells around it
+    editable: bool = False   # render an input
+    value: str = ""          # raw value for the input
+    options: list = field(default_factory=list)
+    dom_id: str = ""
+    derived: bool = False    # computed or subtotal: refreshed out-of-band after an edit
+    error: str = ""
 
 
 @dataclass
@@ -147,9 +185,11 @@ class Row:
     level: int
     recordtype: str
     type_label: str
+    next_type: str
     number: str
     has_children: bool
     collapsed: bool
+    version: int = 0
     cells: list[Cell] = field(default_factory=list)
 
     @property
@@ -170,12 +210,14 @@ class ShoveboxConfig:
     position_field = "position"
     type_field = "recordtype"
     collapsed_field = "collapsed"
+    version_field = "version"
     max_level = 6
     types: dict[str, str] = {"N": "Item", "T": "Title", "C": "Comment"}
     number_label = "#"
     number_width = "9ch"
     indent = "1.5rem"
     numbering: Callable = staticmethod(dotted)   # f(path, item) -> str
+    edit_form: type[forms.ModelForm] | None = None  # popup form; default: the editable columns
     template_name = "shoveboxlist/widget.html"
 
     _bound = False
@@ -205,8 +247,34 @@ class ShoveboxConfig:
         from . import views
 
         cls.prepare()
-        patterns = [path("", views.ListView.as_view(config=cls), name="list")]
+        patterns = [
+            path("", views.ListView.as_view(config=cls), name="list"),
+            path("<int:pk>/field/<str:field>/", views.FieldView.as_view(config=cls), name="field"),
+            path("<int:pk>/level/", views.LevelView.as_view(config=cls), name="level"),
+            path("<int:pk>/type/", views.TypeView.as_view(config=cls), name="type"),
+            path("<int:pk>/edit/", views.EditView.as_view(config=cls), name="edit"),
+        ]
         return patterns, cls.name
+
+    # Set this when the urls are included inside another namespace,
+    # e.g. "kitchen:quotelines". Default: the registry name.
+    url_namespace: str = ""
+
+    @classmethod
+    def namespace(cls) -> str:
+        return cls.url_namespace or cls.name
+
+    # --- permissions -----------------------------------------------------------
+
+    @classmethod
+    def has_permission(cls, request, parent) -> bool:
+        """Override to restrict viewing; called by every view."""
+        return True
+
+    @classmethod
+    def can_edit(cls, request, parent) -> bool:
+        """Override to make the list read-only for some users."""
+        return True
 
     # --- data ----------------------------------------------------------------
 
@@ -219,23 +287,91 @@ class ShoveboxConfig:
         return get_object_or_404(cls.parent_model(), pk=parent_pk)
 
     @classmethod
-    def has_permission(cls, request, parent) -> bool:
-        """Override to restrict access; called by every view."""
-        return True
-
-    @classmethod
     def get_queryset(cls, request, parent):
         return cls.model._default_manager.filter(**{cls.parent_field: parent}).order_by(
             cls.position_field, "pk"
         )
 
     @classmethod
+    def get_item(cls, request, parent, pk):
+        return get_object_or_404(cls.get_queryset(request, parent), pk=pk)
+
+    @classmethod
     def type_of(cls, item) -> str:
         return getattr(item, cls.type_field, "") or ""
 
     @classmethod
+    def next_type(cls, recordtype: str) -> str:
+        keys = list(cls.types)
+        if recordtype not in keys:
+            return keys[0]
+        return keys[(keys.index(recordtype) + 1) % len(keys)]
+
+    @classmethod
+    def editable_columns(cls) -> list[Column]:
+        cls.prepare()
+        return [c for c in cls.columns if c.editable]
+
+    @classmethod
+    def field_form(cls, name: str) -> type[forms.ModelForm]:
+        """A ModelForm for one field: validates and saves just that column."""
+        if name not in {c.name for c in cls.editable_columns()}:
+            raise LookupError(name)
+        return forms.modelform_factory(cls.model, fields=[name])
+
+    @classmethod
+    def popup_form(cls) -> type[forms.ModelForm]:
+        if cls.edit_form is not None:
+            return cls.edit_form
+        names = [cls.type_field] + [c.name for c in cls.editable_columns()]
+        return forms.modelform_factory(cls.model, fields=names)
+
+    # --- writes ----------------------------------------------------------------
+
+    @classmethod
+    def bump(cls, item) -> None:
+        setattr(item, cls.version_field, getattr(item, cls.version_field, 0) + 1)
+
+    @classmethod
+    def save_item(cls, item, fields: list[str]) -> None:
+        cls.bump(item)
+        item.save(update_fields=[*fields, cls.version_field])
+
+    @classmethod
+    def set_level(cls, request, parent, item, level: int, with_children: bool = True) -> None:
+        """Shove ``item`` to ``level`` and store every level that changed."""
+        with transaction.atomic():
+            items = list(cls.get_queryset(request, parent).select_for_update())
+            levels = [getattr(i, cls.level_field) for i in items]
+            index = next(n for n, i in enumerate(items) if i.pk == item.pk)
+            new_levels = shove(levels, index, level, with_children=with_children,
+                               max_level=cls.max_level)
+            cls._store_levels(items, new_levels)
+
+    @classmethod
+    def repair_levels(cls, request, parent) -> None:
+        """Make stored levels obey the level rule (after imports or manual edits)."""
+        with transaction.atomic():
+            items = list(cls.get_queryset(request, parent).select_for_update())
+            levels = [getattr(i, cls.level_field) for i in items]
+            cls._store_levels(items, normalize_levels(levels, cls.max_level))
+
+    @classmethod
+    def _store_levels(cls, items, new_levels) -> None:
+        changed = []
+        for item, new in zip(items, new_levels):
+            if getattr(item, cls.level_field) != new:
+                setattr(item, cls.level_field, new)
+                cls.bump(item)
+                changed.append(item)
+        if changed:
+            cls.model._default_manager.bulk_update(changed, [cls.level_field, cls.version_field])
+
+    # --- rendering -------------------------------------------------------------
+
+    @classmethod
     def grid_template(cls) -> str:
-        return " ".join(["1.25rem", cls.number_width] + [c.track for c in cls.columns])
+        return " ".join(["1.25rem", "1.6rem", cls.number_width] + [c.track for c in cls.columns])
 
     @staticmethod
     def merge_hidden(cells: list[Cell]) -> list[Cell]:
@@ -261,6 +397,7 @@ class ShoveboxConfig:
     def build(cls, request, parent) -> dict:
         """Everything the templates need, computed in one pass over the list."""
         cls.prepare()
+        editing = cls.can_edit(request, parent)
         items = list(cls.get_queryset(request, parent))
         summed = [c for c in cls.columns if c.subtotal or c.total]
         sums = {
@@ -281,35 +418,50 @@ class ShoveboxConfig:
         for node in nodes:
             if node.hidden:
                 continue
-            rtype = cls.type_of(node.item)
+            item = node.item
+            rtype = cls.type_of(item)
+            row_id = f"{prefix}-r{item.pk}"
             cells = []
             for column in cls.columns:
+                cell_id = f"{row_id}-{column.name}"
                 if column.subtotal and node.has_children:
                     text = format_value(node.subtotals[column.name], column.decimals)
-                    cells.append(Cell(column, text, True, f"{column.css} is-subtotal"))
+                    cells.append(Cell(column, text, True, f"{column.css} is-subtotal",
+                                      dom_id=cell_id, derived=True))
                 elif column.visible(rtype):
-                    cells.append(Cell(column, column.display(node.item), True, column.css))
+                    cell = Cell(column, column.display(item), True, column.css,
+                                dom_id=cell_id, derived=column.computed)
+                    if editing and column.editable:
+                        cell.editable = True
+                        cell.value = column.input_value(item)
+                        if column.input_kind == "select":
+                            cell.options = column.options(item)
+                    cells.append(cell)
                 else:
-                    cells.append(Cell(column, "", False, f"{column.css} is-hidden"))
+                    cells.append(Cell(column, "", False, f"{column.css} is-hidden", dom_id=cell_id))
             rows.append(
                 Row(
-                    item=node.item,
-                    pk=node.item.pk,
-                    dom_id=f"{prefix}-r{node.item.pk}",
+                    item=item,
+                    pk=item.pk,
+                    dom_id=row_id,
                     level=node.level,
                     recordtype=rtype,
                     type_label=cls.types.get(rtype, rtype),
+                    next_type=cls.next_type(rtype),
                     number=node.number,
                     has_children=node.has_children,
                     collapsed=node.collapsed and node.has_children,
+                    version=getattr(item, cls.version_field, 0),
                     cells=cls.merge_hidden(cells),
                 )
             )
 
         footer = [
-            Cell(c, format_value(totals[c.name], c.decimals) if c.total else "", True, c.css)
+            Cell(c, format_value(totals[c.name], c.decimals) if c.total else "", True, c.css,
+                 dom_id=f"{prefix}-total-{c.name}", derived=c.total)
             for c in cls.columns
         ]
+        ns = cls.namespace()
         return {
             "config": cls,
             "parent": parent,
@@ -319,7 +471,14 @@ class ShoveboxConfig:
             "has_totals": any(c.total for c in cls.columns),
             "grid": cls.grid_template(),
             "indent": cls.indent,
+            "max_level": cls.max_level,
             "dom_id": prefix,
             "label": cls.label or str(parent),
             "number_label": cls.number_label,
+            "editing": editing,
+            "urls": {
+                "list": reverse(f"{ns}:list", kwargs={"parent_pk": parent.pk}),
+                # templates append "<pk>/field/<name>/" etc. to this base
+                "base": reverse(f"{ns}:list", kwargs={"parent_pk": parent.pk}),
+            },
         }

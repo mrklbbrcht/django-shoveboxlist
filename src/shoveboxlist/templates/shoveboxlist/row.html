@@ -1,9 +1,26 @@
-<div class="sbl-row" role="row" id="{{ row.dom_id }}" data-pk="{{ row.pk }}"
+<div class="sbl-row" role="row" id="{{ row.dom_id }}" data-pk="{{ row.pk }}" data-level="{{ row.level }}"
      data-type="{{ row.recordtype }}" aria-level="{{ row.aria_level }}"
      {% if row.has_children %}aria-expanded="{{ row.collapsed|yesno:'false,true' }}"{% endif %}
      style="--level: {{ row.level }};">
-  <div class="sbl-grip" role="gridcell" title="{{ row.type_label }}, level {{ row.level }}"></div>
+  {% if editing %}
+  <input type="hidden" id="{{ row.dom_id }}-v" name="version" value="{{ row.version }}">
+  <input type="hidden" id="{{ row.dom_id }}-only" name="only" value="">
+  <input type="range" class="sbl-shove" id="{{ row.dom_id }}-level" name="level"
+         min="0" max="{{ max_level }}" step="1" value="{{ row.level }}"
+         aria-label="Level of {{ row.number }}" title="Shove: drag, or Alt+←/→ (Shift: without children)"
+         hx-post="{{ urls.base }}{{ row.pk }}/level/" hx-trigger="change"
+         hx-include="#{{ row.dom_id }}-v, #{{ row.dom_id }}-only"
+         hx-target="#{{ dom_id }}" hx-swap="morph">
+  {% endif %}
+  <div class="sbl-grip" role="gridcell"></div>
+  <div class="sbl-typecell" role="gridcell">
+    {% if editing %}<button type="button" class="sbl-type" id="{{ row.dom_id }}-type"
+      title="{{ row.type_label }} (click or Alt+T to change)"
+      hx-post="{{ urls.base }}{{ row.pk }}/type/" hx-vals='{"type": "{{ row.next_type|escapejs }}"}'
+      hx-include="#{{ row.dom_id }}-v" hx-target="#{{ dom_id }}" hx-swap="morph">{{ row.recordtype }}</button>
+    {% else %}<span class="sbl-type" title="{{ row.type_label }}">{{ row.recordtype }}</span>{% endif %}
+  </div>
   <div class="sbl-num" role="gridcell">{% if row.has_children %}<span class="sbl-twisty" aria-hidden="true">{{ row.collapsed|yesno:"▸,▾" }}</span>{% endif %}{{ row.number }}</div>
-  {% for cell in row.cells %}<div class="sbl-cell {{ cell.css }}" role="gridcell"{% if cell.span > 1 %} style="grid-column: span {{ cell.span }};"{% endif %}{% if cell.column.shrinkable and cell.text %} title="{{ cell.text }}"{% endif %}>{{ cell.text }}</div>
+  {% for cell in row.cells %}{% include "shoveboxlist/cell.html" %}
   {% endfor %}
 </div>

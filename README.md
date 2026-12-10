@@ -9,14 +9,15 @@ Version 2 is a rewrite on top of [htmx](https://htmx.org): the server is the sin
 truth, every action is a small request that saves immediately and returns only the HTML that
 changed. Version 1 (inline formsets + vanilla JS) lives on the `master` branch.
 
-> **Status: phase 1 of 5 — read-only display.**
-> Levels, record types, automatic numbering, subtotals, totals, collapsed branches and the
-> shrinkable column work. Editing, shoving and drag & drop follow in the next phases.
+> **Status: phase 2 of 5 — editing.**
+> Display (levels, record types, numbering, subtotals, totals, shrinkable column) and editing
+> (autosave per field, shoving, record type, popup editor, version check) work.
+> Insert/delete, drag & drop and cut/copy/paste follow in phase 3.
 
 | Phase | Content | Status |
 | --- | --- | --- |
 | 1 | Display: config, grid layout, levels, types, numbering, subtotals, shrinkable column | done |
-| 2 | Editing: autosave per field, type switch, shoving (grip + keys), popup editor, version check | |
+| 2 | Editing: autosave per field, type switch, shoving (grip + keys), popup editor, version check | done |
 | 3 | Structure: insert, delete, drag & drop, selection, context menu, cut/copy/paste | |
 | 4 | Extras: expand/collapse, undo (django-reversion), keyboard, export | |
 | 5 | Packaging: browser tests, docs, PyPI | |
@@ -33,8 +34,16 @@ python manage.py runserver
 ```
 
 Open http://localhost:8000/ for the kitchen quote. Drag the lower-right corner of the list to
-narrow it: the description column shrinks, nothing scrolls sideways. To change data in phase 1,
-use the admin (`python manage.py createsuperuser`, then *edit in admin*).
+narrow it: the description column shrinks, nothing scrolls sideways.
+
+| Action | Mouse | Keyboard |
+| --- | --- | --- |
+| Edit a field | click and type; saved on leaving the field | Tab / Enter |
+| Shove (with branch) | drag the grip | Alt+← / Alt+→, or ←/→ on the grip |
+| Shove only the record | Shift + drag | Shift+Alt+← / Shift+Alt+→ |
+| Next record type | the round button | Alt+T |
+| Popup editor | double-click the record | Alt+Enter |
+| Select | Ctrl/⌘+click | Escape clears |
 
 Run the tests:
 
@@ -99,6 +108,9 @@ takes over the hidden columns next to it, so a title or comment gets all the fre
 path("quote/<int:parent_pk>/lines/", include(QuoteLines.urls())),
 ```
 
+If you include them inside an app namespace (`app_name = "kitchen"`), tell the config:
+`url_namespace = "kitchen:quotelines"`.
+
 ```django
 {% load shoveboxlist %}
 <head>{% shoveboxlist_media %}</head>
@@ -121,7 +133,15 @@ host them yourself and set `SHOVEBOXLIST_HTMX_URL` and `SHOVEBOXLIST_MORPH_URL`.
   class QuoteLines(ShoveboxConfig):
       numbering = staticmethod(lambda path, item: "-".join(f"{n:02}" for n in path))
   ```
-- **Permissions**: override `has_permission(request, parent)` and/or `get_queryset(request, parent)`.
+- **Permissions**: override `has_permission(request, parent)` (view), `can_edit(request, parent)`
+  (read-only when False) and/or `get_queryset(request, parent)`.
+- **Editing**: every editable column is saved on its own (`modelform_factory` with that one field,
+  so model validation applies). `Column(..., editable=False)` makes a column read-only; the popup
+  uses `edit_form` or, by default, the record type plus the editable columns.
+- **Versions**: each save increments `version`. A stale version gives HTTP 409; the list reloads
+  and says why.
+- **htmx config**: the script adds one rule to `htmx.config.responseHandling` so that 422
+  responses (validation errors) are swapped.
 - **Looks**: everything is CSS custom properties on `.sbl` (`--sbl-indent`, `--sbl-T`,
   `--sbl-C`, `--sbl-selected`, …). Templates `shoveboxlist/widget.html` and `row.html` can be
   overridden.

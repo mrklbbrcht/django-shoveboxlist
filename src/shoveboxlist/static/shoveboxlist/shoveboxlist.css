@@ -51,9 +51,11 @@
 }
 
 .sbl-row {
+  position: relative;
   background: var(--sbl-N);
   border-radius: 3px;
 }
+.sbl-row:focus-within { box-shadow: inset 3px 0 0 #3d8bd9; }
 .sbl-row[data-type="T"] { background: var(--sbl-T); font-weight: 600; }
 .sbl-row[data-type="C"] { background: var(--sbl-C); color: var(--sbl-C-text); font-style: italic; }
 .sbl-row.is-selected { background: var(--sbl-selected); outline: 2px solid #3d8bd9; outline-offset: -2px; }
@@ -89,6 +91,127 @@
 .is-end { text-align: right; font-variant-numeric: tabular-nums; }
 .is-subtotal { font-weight: 700; }
 .sbl-cell.is-hidden { visibility: hidden; }
+
+/* ---- record type button ---- */
+.sbl-typecell { display: grid; place-items: center; }
+.sbl-type {
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 1px solid #8a8a8a;
+  border-radius: 50%;
+  background: #fff;
+  color: #333;
+  font: 700 0.65rem/1 system-ui, sans-serif;
+  font-style: normal;
+}
+button.sbl-type { cursor: pointer; }
+.sbl-row[data-type="T"] .sbl-type { background: #2e9e4f; border-color: #2e9e4f; color: #fff; }
+.sbl-row[data-type="C"] .sbl-type { background: #c0503f; border-color: #c0503f; color: #fff; }
+
+/* ---- the grip: an <input type=range> laid over the indentation ----
+   Track width = max_level x indent + grip width, so the thumb sits exactly
+   on the grip cell for every level. Only the thumb takes the pointer. */
+.is-editing .sbl-row .sbl-grip { background: none; }
+.sbl-shove {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: calc(var(--sbl-max-level) * var(--sbl-indent) + 1.25rem);
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.sbl-shove::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.sbl-shove::-moz-range-track { background: transparent; }
+.sbl-shove::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: 1.25rem;
+  height: 1.35rem;
+  margin-top: calc((var(--sbl-row-h) - 1.35rem) / 2);
+  border-radius: 2px;
+  cursor: ew-resize;
+  background: conic-gradient(from 45deg, gray 0 90deg, darkgray 0 180deg, lightgray 0 270deg, white 0) 0 0 / 6px 6px;
+  box-shadow: inset 0 0 0 1px #7a7a7a;
+}
+.sbl-shove::-moz-range-thumb {
+  pointer-events: auto;
+  width: 1.25rem;
+  height: 1.35rem;
+  border: 0;
+  border-radius: 2px;
+  cursor: ew-resize;
+  background: conic-gradient(from 45deg, gray 0 90deg, darkgray 0 180deg, lightgray 0 270deg, white 0) 0 0 / 6px 6px;
+  box-shadow: inset 0 0 0 1px #7a7a7a;
+}
+.sbl-shove:focus { outline: none; }
+.sbl-shove:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #3d8bd9; }
+.sbl-shove:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px #3d8bd9; }
+
+/* ---- inputs in cells: look like text until focused ---- */
+.sbl-input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0.15rem 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-overflow: ellipsis;
+}
+.sbl-input:hover { border-color: rgba(0, 0, 0, 0.15); }
+.sbl-input:focus { outline: none; border-color: #3d8bd9; background: #fff; }
+select.sbl-input { appearance: none; -webkit-appearance: none; cursor: pointer; }
+input.sbl-input[type="number"] { -moz-appearance: textfield; }
+input.sbl-input::-webkit-outer-spin-button,
+input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sbl-cell:has(> .sbl-input) { padding: 0 0.2rem; overflow: visible; }
+.sbl-cell.has-error .sbl-input { border-color: #c0392b; background: #fdecea; }
+
+/* ---- popup editor and messages ---- */
+.sbl-dialog {
+  min-width: min(28rem, 92vw);
+  padding: 1.25rem 1.5rem;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.sbl-dialog::backdrop { background: rgba(0, 0, 0, 0.3); }
+.sbl-form-title { margin: 0 0 1rem; font-size: 1.1rem; }
+.sbl-form > div:not(.sbl-form-buttons) { display: grid; gap: 0.2rem; margin-bottom: 0.7rem; }
+.sbl-form input:not([type="hidden"]):not([type="checkbox"]),
+.sbl-form select,
+.sbl-form textarea { padding: 0.35rem 0.45rem; border: 1px solid #bbb; border-radius: 4px; font: inherit; }
+.sbl-form .errorlist { margin: 0; padding: 0; list-style: none; color: #c0392b; font-size: 0.9em; }
+.sbl-form-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.sbl-form-buttons button { padding: 0.4rem 0.9rem; border: 1px solid #bbb; border-radius: 4px; background: #fff; font: inherit; cursor: pointer; }
+.sbl-form-buttons .sbl-primary { background: #3d8bd9; border-color: #3d8bd9; color: #fff; }
+
+.sbl-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1000;
+  max-width: 24rem;
+  padding: 0.7rem 1rem;
+  border-radius: 6px;
+  background: #333;
+  color: #fff;
+  font: 14px/1.4 system-ui, sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
 
 .sbl-empty { padding: 1rem; color: #777; }
 

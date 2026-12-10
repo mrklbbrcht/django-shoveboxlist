@@ -108,3 +108,36 @@ def build_tree(
                 ancestor.subtotals[name] += value
 
     return nodes, totals
+
+
+def shove(
+    levels: Sequence[int],
+    index: int,
+    new_level: int,
+    *,
+    with_children: bool = True,
+    max_level: int | None = None,
+) -> list[int]:
+    """Return the levels after shoving record ``index`` to ``new_level``.
+
+    With ``with_children`` the whole branch moves along (the record plus the
+    following records that are deeper than it was). Without it, only a move to
+    the right leaves the children behind; moving left always takes them along,
+    because they cannot stay deeper than one level below it. The result always obeys
+    the level rule: the record lands at most one level deeper than the record
+    above it; children that would break the rule are pulled back.
+    """
+    levels = list(levels)
+    old = levels[index]
+    previous = levels[index - 1] if index > 0 else -1
+    new = max(0, min(int(new_level), previous + 1))
+    if max_level is not None:
+        new = min(new, max_level)
+    delta = new - old
+    if with_children or delta < 0:
+        j = index + 1
+        while j < len(levels) and levels[j] > old:
+            levels[j] += delta
+            j += 1
+    levels[index] = new
+    return normalize_levels(levels, max_level)

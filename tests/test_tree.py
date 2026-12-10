@@ -76,3 +76,31 @@ def test_empty_list():
 
 def test_dotted_ignores_item():
     assert dotted((3, 1, 4), object()) == "3.1.4"
+
+
+from tree import shove  # noqa: E402
+
+
+def test_shove_moves_whole_branch():
+    #        0  1  2  2  1  0
+    levels = [0, 1, 2, 2, 1, 0]
+    assert shove(levels, 1, 2) == [0, 1, 2, 2, 1, 0]          # can't go deeper than prev + 1
+    assert shove(levels, 4, 2) == [0, 1, 2, 2, 2, 0]
+    assert shove(levels, 1, 0) == [0, 0, 1, 1, 1, 0]          # branch comes along
+
+
+def test_shove_only_the_record():
+    # to the right: the children stay where they are
+    assert shove([0, 1, 1, 2, 2], 2, 2, with_children=False) == [0, 1, 2, 2, 2]
+    assert shove([0, 1, 1, 2, 2], 2, 2) == [0, 1, 2, 3, 3]
+    # to the left: the children have to come along
+    assert shove([0, 1, 2, 2, 1], 1, 0, with_children=False) == [0, 0, 1, 1, 1]
+
+
+def test_shove_first_record_stays_at_zero():
+    assert shove([0, 1], 0, 3) == [0, 1]
+
+
+def test_shove_respects_max_level():
+    assert shove([0, 1, 2, 3], 3, 3, max_level=2) == [0, 1, 2, 2]
+    assert shove([0, 1, 1, 2], 2, 2, max_level=2) == [0, 1, 2, 2]

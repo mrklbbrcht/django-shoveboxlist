@@ -6,6 +6,7 @@ from .models import QuoteLine
 class QuoteLines(ShoveboxConfig):
     model = QuoteLine
     parent_field = "quote"
+    url_namespace = "kitchen:quotelines"   # the urls are included inside the "kitchen" app
     max_level = 6
     types = dict(QuoteLine.RecordType.choices)
     columns = [

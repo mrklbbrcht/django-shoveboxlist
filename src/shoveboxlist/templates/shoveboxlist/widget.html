@@ -1,8 +1,11 @@
-<div class="sbl" id="{{ dom_id }}" role="treegrid" aria-label="{{ label }}" aria-readonly="true"
-     data-sbl hx-ext="morph"
-     style="--sbl-cols: {{ grid }}; --sbl-indent: {{ indent }};">
+<div class="sbl{% if editing %} is-editing{% endif %}" id="{{ dom_id }}" role="treegrid"
+     aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
+     data-sbl data-url="{{ urls.list }}" data-max-level="{{ max_level }}"
+     hx-ext="morph" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+     style="--sbl-cols: {{ grid }}; --sbl-indent: {{ indent }}; --sbl-max-level: {{ max_level }};">
   <div class="sbl-head" role="row">
     <div class="sbl-grip" role="columnheader"><span class="sbl-sr">Level</span></div>
+    <div class="sbl-typecell" role="columnheader"><span class="sbl-sr">Type</span></div>
     <div class="sbl-num" role="columnheader">{{ number_label }}</div>
     {% for column in columns %}<div class="sbl-cell {{ column.css }}" role="columnheader">{{ column.label }}</div>
     {% endfor %}
@@ -15,8 +18,9 @@
   {% if has_totals %}
   <div class="sbl-foot" role="row">
     <div class="sbl-grip" role="gridcell"></div>
+    <div class="sbl-typecell" role="gridcell"></div>
     <div class="sbl-num" role="gridcell"></div>
-    {% for cell in footer %}<div class="sbl-cell {{ cell.css }}" role="gridcell">{{ cell.text }}</div>
+    {% for cell in footer %}{% include "shoveboxlist/cell.html" %}
     {% endfor %}
   </div>
   {% endif %}

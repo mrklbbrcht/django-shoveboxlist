@@ -54,3 +54,128 @@ class QuoteLinesTests(TestCase):
         response = self.client.get(self.quote.get_absolute_url())
         self.assertContains(response, "Base cabinet")
         self.assertContains(response, "shoveboxlist.css")
+
+
+class EditingTests(TestCase):
+    """Phase 2: autosave per field, shoving, record type, popup editor, versions."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.quote = Quote.objects.create(description="Test kitchen")
+        rows = [
+            (0, "T", "Materials", 0, 0),
+            (1, "T", "Wood", 0, 0),
+            (2, "N", "Base cabinet", 2, "80.00"),
+            (2, "N", "Door", 5, "11.00"),
+            (1, "N", "Handle", 1, "3.00"),
+        ]
+        cls.lines = [
+            QuoteLine.objects.create(
+                quote=cls.quote, position=i, level=level, recordtype=kind,
+                description=text, quantity=qty, unit_price=price,
+            )
+            for i, (level, kind, text, qty, price) in enumerate(rows)
+        ]
+
+    def url(self, name, line=None, **kwargs):
+        kwargs["parent_pk"] = self.quote.pk
+        if line is not None:
+            kwargs["pk"] = line.pk
+        return reverse(f"kitchen:quotelines:{name}", kwargs=kwargs)
+
+    def levels(self):
+        return list(QuoteLine.objects.order_by("position").values_list("level", flat=True))
+
+    def test_field_autosave_returns_out_of_band_totals(self):
+        door = self.lines[3]
+        response = self.client.post(
+            self.url("field", door, field="quantity"), {"quantity": "10", "version": 0},
+            HTTP_HX_REQUEST="true",
+        )
+        self.assertEqual(response.status_code, 200)
+        door.refresh_from_db()
+        self.assertEqual(door.quantity, Decimal("10"))
+        self.assertEqual(door.version, 1)
+        content = response.content.decode()
+        self.assertIn('hx-swap-oob="true"', content)
+        self.assertIn("110.00", content)           # the door's new amount
+        self.assertIn("273.00", content)           # grand total 160 + 110 + 3
+        self.assertIn(f'id="sbl-quotelines-{self.quote.pk}-r{door.pk}-v"', content)
+
+    def test_field_validation_error_is_422_with_message(self):
+        response = self.client.post(
+            self.url("field", self.lines[3], field="quantity"), {"quantity": "abc", "version": 0}
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertContains(response, "has-error", status_code=422)
+
+    def test_only_configured_columns_are_editable(self):
+        response = self.client.post(
+            self.url("field", self.lines[3], field="quote"), {"quote": 1, "version": 0}
+        )
+        self.assertEqual(response.status_code, 404)
+
+    def test_version_conflict(self):
+        response = self.client.post(
+            self.url("field", self.lines[3], field="quantity"), {"quantity": "7", "version": 5}
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("sbl:conflict", response["HX-Trigger"])
+        self.lines[3].refresh_from_db()
+        self.assertEqual(self.lines[3].quantity, Decimal("5"))
+
+    def test_shove_branch(self):
+        # "Wood" (level 1) to level 0: its children come along
+        self.client.post(self.url("level", self.lines[1]), {"level": 0, "version": 0})
+        self.assertEqual(self.levels(), [0, 0, 1, 1, 1])
+
+    def test_shove_respects_level_rule(self):
+        # "Handle" (level 1) to 5: at most one deeper than "Door" (2) -> 3
+        response = self.client.post(self.url("level", self.lines[4]), {"level": 5, "version": 0})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'role="treegrid"')
+        self.assertEqual(self.levels(), [0, 1, 2, 2, 3])
+
+    def test_shove_only_the_record(self):
+        # "Door" to level 3 without children (it has none): a plain move
+        self.client.post(self.url("level", self.lines[3]), {"level": 3, "version": 0, "only": "1"})
+        self.assertEqual(self.levels(), [0, 1, 2, 3, 1])
+
+    def test_record_type(self):
+        handle = self.lines[4]
+        self.client.post(self.url("type", handle), {"type": "C", "version": 0})
+        handle.refresh_from_db()
+        self.assertEqual(handle.recordtype, "C")
+        bad = self.client.post(self.url("type", handle), {"type": "X", "version": 1})
+        self.assertEqual(bad.status_code, 400)
+
+    def test_popup_editor(self):
+        handle = self.lines[4]
+        form = self.client.get(self.url("edit", handle))
+        self.assertContains(form, "<form")
+        response = self.client.post(self.url("edit", handle), {
+            "version": 0, "recordtype": "N", "article": "A1", "description": "Knob",
+            "unit_type": "FQ", "unit": 1, "quantity": "2", "unit_price": "3.50",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("sbl:closeDialog", response["HX-Trigger"])
+        handle.refresh_from_db()
+        self.assertEqual((handle.description, handle.quantity), ("Knob", Decimal("2")))
+
+    def test_popup_editor_invalid(self):
+        response = self.client.post(self.url("edit", self.lines[4]), {
+            "version": 0, "recordtype": "N", "unit_type": "XX", "unit": 1,
+            "quantity": "2", "unit_price": "1",
+        })
+        self.assertEqual(response.status_code, 422)
+
+    def test_read_only_when_can_edit_is_false(self):
+        original = QuoteLines.can_edit
+        QuoteLines.can_edit = classmethod(lambda cls, request, parent: False)
+        try:
+            response = self.client.post(self.url("level", self.lines[1]), {"level": 0})
+            self.assertEqual(response.status_code, 403)
+            page = self.client.get(self.url("list"))
+            self.assertNotContains(page, "sbl-shove")
+        finally:
+            QuoteLines.can_edit = original

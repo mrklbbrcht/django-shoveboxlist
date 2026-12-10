@@ -15,13 +15,17 @@
     .resizable .sbl { --sbl-max-height: 75vh; }
   </style>
 </head>
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+<body>
   <header>
     <h1>{{ quote }}</h1>
     {% for q in quotes %}{% if q != quote %}<a href="{{ q.get_absolute_url }}">{{ q }}</a>{% endif %}{% endfor %}
     <a href="{% url 'admin:kitchen_quote_change' quote.pk %}">edit in admin</a>
   </header>
-  <p class="hint">Phase 1 (read-only). Drag the lower-right corner to narrow the list. Ctrl/⌘+click selects records.</p>
+  <p class="hint">
+    Every change is saved immediately. Shove with the grip or Alt+←/→ (Shift: without children) ·
+    record type: the round button or Alt+T · popup editor: double-click or Alt+Enter ·
+    Ctrl/⌘+click selects · drag the lower-right corner to narrow the list.
+  </p>
   <div class="resizable">
     {% shoveboxlist "quotelines" quote %}
   </div>
