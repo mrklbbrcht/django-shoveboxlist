@@ -384,10 +384,10 @@
     <button type="button" role="menuitem" data-action="copy" data-needs="row"><span>Copy</span><kbd>Ctrl+C</kbd></button>
     <button type="button" role="menuitem" data-action="cut" data-needs="row"><span>Cut</span><kbd>Ctrl+X</kbd></button>
     <div class="sbl-sub">
-      <button type="button" role="menuitem" aria-haspopup="menu" data-needs="clipboard"><span>Paste</span><kbd>▸</kbd></button>
+      <button type="button" role="menuitem" aria-haspopup="menu"><span>Paste</span><kbd>▸</kbd></button>
       <div class="sbl-menu sbl-submenu" role="menu">
-        <button type="button" role="menuitem" data-action="paste-before" data-needs="clipboard"><span>Paste before</span><kbd></kbd></button>
-        <button type="button" role="menuitem" data-action="paste-after" data-needs="clipboard"><span>Paste after</span><kbd>Ctrl+V</kbd></button>
+        <button type="button" role="menuitem" data-action="paste-before"><span>Paste before</span><kbd></kbd></button>
+        <button type="button" role="menuitem" data-action="paste-after"><span>Paste after</span><kbd>Ctrl+V</kbd></button>
       </div>
     </div>
     <hr>
@@ -453,11 +453,11 @@
       applySelection(list);
     }
     menuContext = { list, row, focus: document.activeElement };
-    const hasClipboard = Number(list.dataset.clipboardCount || 0) > 0;
+    // Paste stays enabled: the clipboard may have been filled in another window or
+    // browser. When it is empty, the server says so.
     const hasRow = Boolean(row) || selectionOf(list).size > 0;
     for (const button of m.querySelectorAll("button")) {
-      const needs = button.dataset.needs;
-      button.disabled = (needs === "row" && !hasRow) || (needs === "clipboard" && !hasClipboard);
+      button.disabled = button.dataset.needs === "row" && !hasRow;
     }
     m.hidden = false;
     const { innerWidth: w, innerHeight: h } = window;
@@ -476,7 +476,7 @@
 
   document.addEventListener("contextmenu", (event) => {
     const list = event.target.closest(LIST);
-    if (!isEditing(list) || event.target.closest("input[type=text], input[type=number], textarea")) return;
+    if (!isEditing(list) || event.shiftKey) return;   // Shift+right-click: the browser's own menu
     event.preventDefault();
     const row = event.target.closest(ROW);
     if (row) currentRow = row.id;
@@ -512,7 +512,6 @@
       return;
     }
     if (!action) return;
-    if (action.startsWith("paste") && !Number(list.dataset.clipboardCount || 0)) return;
     event.preventDefault();
     actions[action](list, row);
   });

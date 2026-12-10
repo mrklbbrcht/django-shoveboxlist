@@ -465,18 +465,47 @@ class ShoveboxConfig:
         chosen = branch_indices(levels, [index[pk] for pk in pks if pk in index])
         return [items[n].pk for n in chosen]
 
+    # The clipboard: per logged-in user in the database (shared by all their browsers),
+    # else in the session.
+
+    @staticmethod
+    def _user(request):
+        user = getattr(request, "user", None)
+        return user if user is not None and user.is_authenticated else None
+
     @classmethod
     def clipboard(cls, request) -> dict | None:
-        data = getattr(request, "session", {}).get(cls.CLIPBOARD_KEY) if request else None
+        if request is None:
+            return None
+        if user := cls._user(request):
+            from .models import Clipboard
+
+            row = Clipboard.objects.filter(user=user, list=cls.name).first()
+            data = row.data if row else None
+        else:
+            data = getattr(request, "session", {}).get(cls.CLIPBOARD_KEY)
         return data if data and data.get("list") == cls.name else None
 
     @classmethod
     def to_clipboard(cls, request, parent, pks, op: str) -> int:
         pks = cls.with_branches(request, parent, pks)
-        request.session[cls.CLIPBOARD_KEY] = {
-            "list": cls.name, "op": op, "parent": parent.pk, "pks": pks,
-        }
+        data = {"list": cls.name, "op": op, "parent": parent.pk, "pks": pks}
+        if user := cls._user(request):
+            from .models import Clipboard
+
+            Clipboard.objects.update_or_create(user=user, list=cls.name, defaults={"data": data})
+        else:
+            request.session[cls.CLIPBOARD_KEY] = data
         return len(pks)
+
+    @classmethod
+    def clear_clipboard(cls, request) -> None:
+        if user := cls._user(request):
+            from .models import Clipboard
+
+            Clipboard.objects.filter(user=user, list=cls.name).delete()
+        else:
+            request.session.pop(cls.CLIPBOARD_KEY, None)
 
     @classmethod
     def copy_item(cls, item, parent):
@@ -506,7 +535,7 @@ class ShoveboxConfig:
         with transaction.atomic():
             sources = list(cls.get_queryset(request, source_parent).filter(pk__in=clip["pks"]))
             if not sources:
-                request.session.pop(cls.CLIPBOARD_KEY, None)
+                cls.clear_clipboard(request)
                 raise LookupError("The records on the clipboard no longer exist.")
             if cut and target_pk in {s.pk for s in sources}:
                 raise ValueError("Cannot paste records into themselves.")
@@ -540,7 +569,7 @@ class ShoveboxConfig:
                     cls._apply_order(rest, [getattr(i, cls.level_field) for i in rest])
                 pasted = [n.pk for n in new]
         if cut:
-            request.session.pop(cls.CLIPBOARD_KEY, None)
+            cls.clear_clipboard(request)
         return pasted
 
     @classmethod

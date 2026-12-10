@@ -1,6 +1,7 @@
 from decimal import Decimal
 
-from django.test import TestCase
+from django.contrib.auth.models import User
+from django.test import Client, TestCase
 from django.urls import reverse
 
 from .models import Quote, QuoteLine
@@ -268,4 +269,19 @@ class StructureTests(TestCase):
 
     def test_paste_with_empty_clipboard(self):
         response = self.client.post(self.url("paste"), {"target": ""})
+        self.assertEqual(response.status_code, 400)
+
+    def test_clipboard_follows_the_user_across_browsers(self):
+        user = User.objects.create_user("mark", password="not-used")
+        first, second = Client(), Client()       # two browsers, two sessions
+        first.force_login(user)
+        second.force_login(user)
+        first.post(self.url("clipboard"), {"op": "copy", "ids": self.pk("Labour")})
+        response = second.post(self.url("paste", self.other), {"target": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.outline(self.other), [(0, "Other"), (0, "Labour"), (1, "Assembly")])
+
+    def test_anonymous_clipboard_is_per_session(self):
+        self.client.post(self.url("clipboard"), {"op": "copy", "ids": self.pk("Labour")})
+        response = Client().post(self.url("paste", self.other), {"target": ""})
         self.assertEqual(response.status_code, 400)

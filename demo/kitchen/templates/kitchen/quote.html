@@ -20,6 +20,7 @@
     <h1>{{ quote }}</h1>
     {% for q in quotes %}{% if q != quote %}<a href="{{ q.get_absolute_url }}">{{ q }}</a>{% endif %}{% endfor %}
     <a href="{% url 'admin:kitchen_quote_change' quote.pk %}">edit in admin</a>
+    <span class="hint">{% if user.is_authenticated %}logged in as {{ user }} · the clipboard follows you to other browsers{% else %}<a href="{% url 'admin:login' %}?next={{ request.path }}">log in</a> to share the clipboard between browsers{% endif %}</span>
   </header>
   <p class="hint">
     Every change is saved immediately. Shove with the grip or Alt+←/→ (Shift: without children) ·

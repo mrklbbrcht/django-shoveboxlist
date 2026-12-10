@@ -30,6 +30,7 @@ pip install "Django>=5.2"
 cd demo
 python manage.py migrate
 python manage.py loaddata kitchen
+python manage.py createsuperuser   # optional: log in to share the clipboard between browsers
 python manage.py runserver
 ```
 
@@ -63,7 +64,9 @@ cd demo && python manage.py test kitchen
 
 ## Using it in your project
 
-**1. Install** (from this branch for now) and add `"shoveboxlist"` to `INSTALLED_APPS`.
+**1. Install** (from this branch for now), add `"shoveboxlist"` to `INSTALLED_APPS` (it needs
+`django.contrib.auth` and sessions) and run `python manage.py migrate`: the app has one table,
+the clipboard of logged-in users.
 
 **2. Model**: subclass `ShoveboxItem`. It adds `position`, `level`, `recordtype`,
 `collapsed` and `version`. Add a ForeignKey to the object that owns the list.
@@ -152,8 +155,10 @@ focus and scroll position back.
 - **Structure**: actions work on the selection, else on the current record, always with
   their branches (deleting is the exception: what was under a deleted record moves up one
   level). A moved or pasted block keeps its own level where the level rule allows it.
-  The clipboard lives in the session, so you can paste into another list of the same kind
-  (e.g. another quote); a cut is pasted once. Override `new_item(request, parent)` for the
+  The clipboard is kept per logged-in user in the database, so copy in one browser and paste
+  in another works; anonymous users have it per session. You can paste into another list of
+  the same kind (e.g. another quote); a cut is pasted once. Shift+right-click gives the
+  browser's own menu. Override `new_item(request, parent)` for the
   defaults of inserted records and `copy_item(item, parent)` to copy related objects.
 - **Versions**: each save increments `version`. A stale version gives HTTP 409; the list reloads
   and says why.
