@@ -423,7 +423,10 @@ class ShoveboxConfig:
             row_id = f"{prefix}-r{item.pk}"
             cells = []
             for column in cls.columns:
-                cell_id = f"{row_id}-{column.name}"
+                # The record type is part of the id: htmx's settle step copies the old
+                # class/style onto elements with the same id, so a comment's wide
+                # description cell would briefly keep its span after a type change.
+                cell_id = f"{row_id}-{rtype}-{column.name}"
                 if column.subtotal and node.has_children:
                     text = format_value(node.subtotals[column.name], column.decimals)
                     cells.append(Cell(column, text, True, f"{column.css} is-subtotal",
