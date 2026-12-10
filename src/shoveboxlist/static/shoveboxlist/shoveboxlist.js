@@ -6,6 +6,7 @@
  *   - selection: Ctrl/Cmd+click, Escape clears; re-applied after every swap;
  *   - the popup editor (<dialog>), opened by double-click or Alt+Enter;
  *   - Alt+T: next record type;
+ *   - context menu, vertical drag & drop (grab the number), clipboard keys;
  *   - error handling: 422 (validation) is swapped, 409 (conflict) reloads the list.
  * Everything else is plain htmx attributes rendered by the server.
  */
@@ -208,6 +209,25 @@
 
   // ---------------------------------------------------------------- after swaps
   document.addEventListener("htmx:afterSettle", () => {
+    for (const list of document.querySelectorAll(LIST)) {
+      // State the server put in the HTML after a structural change.
+      if (list.dataset.select !== undefined) {
+        selections.set(list.id, new Set(list.dataset.select.split(",").filter(Boolean)));
+        delete list.dataset.select;
+      }
+      if (list.dataset.deleted !== undefined) {
+        selectionOf(list).clear();
+        toast(`${list.dataset.deleted} record(s) deleted.`);
+        delete list.dataset.deleted;
+      }
+      const fresh = list.querySelector("[data-autofocus]");
+      if (fresh) {
+        fresh.removeAttribute("data-autofocus");
+        (fresh.querySelector(".sbl-input") || fresh).focus();
+        fresh.scrollIntoView({ block: "nearest" });
+        focusAfterSwap = null;
+      }
+    }
     document.querySelectorAll(LIST).forEach(applySelection);
     for (const [id, top] of scrollAfterSwap) {
       const list = document.getElementById(id);
@@ -260,6 +280,8 @@
       document.querySelectorAll("dialog.sbl-dialog[open]").forEach((d) => d.close());
       toast(xhr.responseText || "Changed by someone else. Reloaded.");
       reload(list);
+    } else if (xhr.status === 400 && xhr.responseText && xhr.responseText.length < 200) {
+      toast(xhr.responseText);
     } else {
       toast(`Could not save (${xhr.status}).`);
       reload(list);
@@ -270,10 +292,307 @@
     if (listOf(event.detail.elt)) toast("No connection: the change was not saved.");
   });
 
-  // Public hook for later phases (and for your own code).
+  // ================================================================ phase 3: structure
+
+  const isEditing = (list) => list?.classList.contains("is-editing");
+  const rowsOf = (list) => [...list.querySelectorAll(ROW)];
+
+  /** The records an action works on: the selection, else the record given. */
+  function idsFor(list, row) {
+    const selected = selectionOf(list);
+    if (selected.size) return [...selected];
+    return row ? [row.dataset.pk] : [];
+  }
+
+  function post(list, path, values) {
+    if (!window.htmx) return Promise.resolve();
+    return htmx.ajax("POST", `${list.dataset.url}${path}`, {
+      source: list, target: `#${list.id}`, swap: "outerHTML", values,
+    });
+  }
+
+  const actions = {
+    insert: (list, row) => post(list, "insert/", { target: row?.dataset.pk || "", place: "after" }),
+    "insert-before": (list, row) => post(list, "insert/", { target: row?.dataset.pk || "", place: "before" }),
+    copy: (list, row) => clip(list, row, "copy"),
+    cut: (list, row) => clip(list, row, "cut"),
+    "paste-before": (list, row) => post(list, "paste/", { target: row?.dataset.pk || "", place: "before" }),
+    "paste-after": (list, row) => post(list, "paste/", { target: row?.dataset.pk || "", place: "after" }),
+    delete: (list, row) => {
+      const ids = idsFor(list, row);
+      if (!ids.length) return;
+      const what = ids.length === 1 ? "this record" : `these ${ids.length} records`;
+      if (window.confirm(`Delete ${what}? Records under it move up a level.`)) {
+        post(list, "delete/", { ids: ids.join(",") });
+      }
+    },
+    edit: (list, row) => row && openEditor(row),
+    "select-all": (list) => { selections.set(list.id, new Set(rowsOf(list).map((r) => r.dataset.pk))); applySelection(list); },
+    "select-invert": (list) => {
+      const selected = selectionOf(list);
+      selections.set(list.id, new Set(rowsOf(list).map((r) => r.dataset.pk).filter((pk) => !selected.has(pk))));
+      applySelection(list);
+    },
+    "select-none": (list) => { selectionOf(list).clear(); applySelection(list); },
+    "move-up": (list, row) => moveStep(list, row, -1),
+    "move-down": (list, row) => moveStep(list, row, +1),
+  };
+
+  function clip(list, row, op) {
+    const ids = idsFor(list, row);
+    if (!ids.length) return;
+    post(list, "clipboard/", { op, ids: ids.join(",") }).then(() =>
+      toast(`${op === "cut" ? "Cut" : "Copied"}: ${ids.length} record(s) and their branches. Paste with Ctrl+V or the menu.`));
+  }
+
+  /** The DOM rows of a record's branch (the record and the deeper ones after it). */
+  function branchRows(row) {
+    const rows = [row];
+    for (const next of rowsAfter(row)) {
+      if (levelOf(next) <= levelOf(row)) break;
+      rows.push(next);
+    }
+    return rows;
+  }
+
+  /** Alt+↑ / Alt+↓: move the record (or the selection) one place up or down. */
+  function moveStep(list, row, direction) {
+    const ids = idsFor(list, row);
+    if (!ids.length) return;
+    const moving = new Set();
+    for (const pk of ids) {
+      const r = list.querySelector(`${ROW}[data-pk="${pk}"]`);
+      if (r) branchRows(r).forEach((b) => moving.add(b));
+    }
+    const all = rowsOf(list);
+    const indices = all.map((r, n) => (moving.has(r) ? n : -1)).filter((n) => n >= 0);
+    let target = null;
+    if (direction < 0) {
+      for (let n = indices[0] - 1; n >= 0; n--) if (!moving.has(all[n])) { target = all[n]; break; }
+      if (target) post(list, "move/", { ids: ids.join(","), target: target.dataset.pk, place: "before" });
+    } else {
+      for (let n = indices[indices.length - 1] + 1; n < all.length; n++) if (!moving.has(all[n])) { target = all[n]; break; }
+      if (target) post(list, "move/", { ids: ids.join(","), target: target.dataset.pk, place: "after" });
+    }
+  }
+
+  // ---------------------------------------------------------------- context menu
+  const MENU_HTML = `
+    <button type="button" role="menuitem" data-action="insert"><span>Insert record</span><kbd>Ins</kbd></button>
+    <button type="button" role="menuitem" data-action="insert-before"><span>Insert record before</span><kbd></kbd></button>
+    <hr>
+    <button type="button" role="menuitem" data-action="copy" data-needs="row"><span>Copy</span><kbd>Ctrl+C</kbd></button>
+    <button type="button" role="menuitem" data-action="cut" data-needs="row"><span>Cut</span><kbd>Ctrl+X</kbd></button>
+    <div class="sbl-sub">
+      <button type="button" role="menuitem" aria-haspopup="menu" data-needs="clipboard"><span>Paste</span><kbd>▸</kbd></button>
+      <div class="sbl-menu sbl-submenu" role="menu">
+        <button type="button" role="menuitem" data-action="paste-before" data-needs="clipboard"><span>Paste before</span><kbd></kbd></button>
+        <button type="button" role="menuitem" data-action="paste-after" data-needs="clipboard"><span>Paste after</span><kbd>Ctrl+V</kbd></button>
+      </div>
+    </div>
+    <hr>
+    <div class="sbl-sub">
+      <button type="button" role="menuitem" aria-haspopup="menu"><span>Select</span><kbd>▸</kbd></button>
+      <div class="sbl-menu sbl-submenu" role="menu">
+        <button type="button" role="menuitem" data-action="select-all"><span>Select all</span><kbd>Ctrl+A</kbd></button>
+        <button type="button" role="menuitem" data-action="select-invert"><span>Invert selection</span><kbd></kbd></button>
+        <button type="button" role="menuitem" data-action="select-none"><span>Select none</span><kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <hr>
+    <button type="button" role="menuitem" data-action="move-up" data-needs="row"><span>Move up</span><kbd>Alt+↑</kbd></button>
+    <button type="button" role="menuitem" data-action="move-down" data-needs="row"><span>Move down</span><kbd>Alt+↓</kbd></button>
+    <button type="button" role="menuitem" data-action="edit" data-needs="row"><span>Edit…</span><kbd>Alt+Enter</kbd></button>
+    <button type="button" role="menuitem" data-action="delete" data-needs="row" class="sbl-danger"><span>Delete</span><kbd>Del</kbd></button>`;
+
+  let menu = null;
+  let menuContext = null;
+
+  function getMenu() {
+    if (menu) return menu;
+    menu = document.createElement("div");
+    menu.className = "sbl-menu sbl-contextmenu";
+    menu.setAttribute("role", "menu");
+    menu.hidden = true;
+    menu.innerHTML = MENU_HTML;
+    document.body.append(menu);
+    menu.addEventListener("click", (event) => {
+      const item = event.target.closest("[data-action]");
+      if (!item || item.disabled) return;
+      const { list, row } = menuContext;
+      closeMenu();
+      actions[item.dataset.action]?.(list, row);
+    });
+    menu.addEventListener("keydown", (event) => {
+      const items = [...menu.querySelectorAll("button:not(:disabled)")].filter((b) => b.offsetParent !== null);
+      const at = items.indexOf(document.activeElement);
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        items[(at + step + items.length) % items.length]?.focus();
+        event.preventDefault();
+      } else if (event.key === "ArrowRight") {
+        document.activeElement.closest(".sbl-sub")?.querySelector(".sbl-submenu button:not(:disabled)")?.focus();
+        event.preventDefault();
+      } else if (event.key === "ArrowLeft") {
+        document.activeElement.closest(".sbl-sub")?.querySelector(":scope > button")?.focus();
+        event.preventDefault();
+      } else if (event.key === "Escape" || event.key === "Tab") {
+        closeMenu(true);
+        event.preventDefault();
+      }
+      event.stopPropagation();
+    });
+    return menu;
+  }
+
+  function openMenu(list, row, x, y) {
+    const m = getMenu();
+    if (row && !selectionOf(list).has(row.dataset.pk)) {
+      // Right-click outside the selection: work on that record only.
+      selectionOf(list).clear();
+      applySelection(list);
+    }
+    menuContext = { list, row, focus: document.activeElement };
+    const hasClipboard = Number(list.dataset.clipboardCount || 0) > 0;
+    const hasRow = Boolean(row) || selectionOf(list).size > 0;
+    for (const button of m.querySelectorAll("button")) {
+      const needs = button.dataset.needs;
+      button.disabled = (needs === "row" && !hasRow) || (needs === "clipboard" && !hasClipboard);
+    }
+    m.hidden = false;
+    const { innerWidth: w, innerHeight: h } = window;
+    const rect = m.getBoundingClientRect();
+    m.style.left = `${Math.min(x, w - rect.width - 4)}px`;
+    m.style.top = `${Math.min(y, h - rect.height - 4)}px`;
+    m.classList.toggle("is-flipped", x + rect.width * 2 > w);   // submenus open to the left
+    m.querySelector("button:not(:disabled)")?.focus();
+  }
+
+  function closeMenu(restoreFocus = false) {
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    if (restoreFocus) menuContext?.focus?.focus?.();
+  }
+
+  document.addEventListener("contextmenu", (event) => {
+    const list = event.target.closest(LIST);
+    if (!isEditing(list) || event.target.closest("input[type=text], input[type=number], textarea")) return;
+    event.preventDefault();
+    const row = event.target.closest(ROW);
+    if (row) currentRow = row.id;
+    openMenu(list, row, event.clientX, event.clientY);
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (menu && !menu.hidden && !menu.contains(event.target)) closeMenu();
+  });
+  window.addEventListener("resize", () => closeMenu());
+  document.addEventListener("scroll", () => closeMenu(), true);
+
+  // ---------------------------------------------------------------- structure keys
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented) return;
+    const row = rowFor(event);
+    const list = row?.closest(LIST) || event.target.closest?.(LIST);
+    if (!isEditing(list)) return;
+    const inText = event.target.matches?.("input[type=text], input[type=number], textarea, select");
+    const ctrl = event.ctrlKey || event.metaKey;
+    let action = null;
+    if (event.key === "Insert") action = event.shiftKey ? "insert-before" : "insert";
+    else if (event.altKey && event.key === "ArrowUp") action = "move-up";
+    else if (event.altKey && event.key === "ArrowDown") action = "move-down";
+    else if (!inText && ctrl && event.key.toLowerCase() === "c") action = "copy";
+    else if (!inText && ctrl && event.key.toLowerCase() === "x") action = "cut";
+    else if (!inText && ctrl && event.key.toLowerCase() === "v") action = event.shiftKey ? "paste-before" : "paste-after";
+    else if (!inText && ctrl && event.key.toLowerCase() === "a") action = "select-all";
+    else if (!inText && event.key === "Delete") action = "delete";
+    else if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && row) {
+      const r = row.getBoundingClientRect();
+      openMenu(list, row, r.left + 40, r.top + r.height);
+      event.preventDefault();
+      return;
+    }
+    if (!action) return;
+    if (action.startsWith("paste") && !Number(list.dataset.clipboardCount || 0)) return;
+    event.preventDefault();
+    actions[action](list, row);
+  });
+
+  // ---------------------------------------------------------------- vertical drag & drop
+  // Grab a record by its number and drop it between two others. The selection
+  // (or the record) moves with its branches; the server fits the level.
+  let drag = null;
+
+  document.addEventListener("pointerdown", (event) => {
+    const handle = event.target.closest(".sbl-num");
+    if (!handle || event.button !== 0 || event.ctrlKey || event.metaKey) return;
+    const row = handle.closest(ROW);
+    const list = row?.closest(LIST);
+    if (!row || !isEditing(list)) return;
+    drag = { list, row, startY: event.clientY, active: false, target: null, place: null };
+  });
+
+  function startDrag() {
+    const { list, row } = drag;
+    drag.ids = selectionOf(list).has(row.dataset.pk) ? idsFor(list, row) : [row.dataset.pk];
+    drag.moving = new Set();
+    for (const pk of drag.ids) {
+      const r = list.querySelector(`${ROW}[data-pk="${pk}"]`);
+      if (r) branchRows(r).forEach((b) => drag.moving.add(b));
+    }
+    drag.moving.forEach((r) => r.classList.add("is-moving"));
+    document.documentElement.classList.add("sbl-dragging");
+    drag.active = true;
+  }
+
+  function clearDrop() {
+    drag?.list.querySelectorAll(".drop-before, .drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
+  }
+
+  document.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    if (!drag.active) {
+      if (Math.abs(event.clientY - drag.startY) < 6) return;
+      startDrag();
+    }
+    event.preventDefault();
+    const { list } = drag;
+    const box = list.getBoundingClientRect();
+    if (event.clientY < box.top + 40) list.scrollTop -= 12;
+    else if (event.clientY > box.bottom - 40) list.scrollTop += 12;
+
+    clearDrop();
+    drag.target = null;
+    const over = document.elementFromPoint(event.clientX, event.clientY)?.closest(ROW);
+    if (!over || over.closest(LIST) !== list || drag.moving.has(over)) return;
+    const r = over.getBoundingClientRect();
+    drag.place = event.clientY < r.top + r.height / 2 ? "before" : "after";
+    drag.target = over;
+    over.classList.add(drag.place === "before" ? "drop-before" : "drop-after");
+  });
+
+  function endDrag(commit) {
+    if (!drag) return;
+    if (drag.active) {
+      clearDrop();
+      drag.moving.forEach((r) => r.classList.remove("is-moving"));
+      document.documentElement.classList.remove("sbl-dragging");
+      if (commit && drag.target) {
+        post(drag.list, "move/", { ids: drag.ids.join(","), target: drag.target.dataset.pk, place: drag.place });
+      }
+    }
+    drag = null;
+  }
+  document.addEventListener("pointerup", () => endDrag(true));
+  document.addEventListener("pointercancel", () => endDrag(false));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && drag?.active) endDrag(false);
+  });
+
+  // Public hook (and for your own code).
   window.shoveboxlist = {
     selected: (list) => [...selectionOf(list)],
     reload,
     openEditor,
+    actions,
   };
 })();

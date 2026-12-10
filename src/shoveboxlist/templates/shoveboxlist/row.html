@@ -1,4 +1,4 @@
-<div class="sbl-row" role="row" tabindex="-1" id="{{ row.dom_id }}" data-pk="{{ row.pk }}" data-level="{{ row.level }}"
+<div class="sbl-row{% if row.cut %} is-cut{% endif %}" role="row" tabindex="-1" id="{{ row.dom_id }}"{% if row.pk == focus_pk %} data-autofocus{% endif %} data-pk="{{ row.pk }}" data-level="{{ row.level }}"
      data-type="{{ row.recordtype }}" aria-level="{{ row.aria_level }}"
      {% if row.has_children %}aria-expanded="{{ row.collapsed|yesno:'false,true' }}"{% endif %}
      style="--level: {{ row.level }};">

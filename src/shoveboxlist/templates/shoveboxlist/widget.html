@@ -1,6 +1,9 @@
 <div class="sbl{% if editing %} is-editing{% endif %}" id="{{ dom_id }}" role="treegrid"
      aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
      data-sbl data-url="{{ urls.list }}" data-max-level="{{ max_level }}"
+     data-clipboard="{{ clipboard.op|default:'' }}" data-clipboard-count="{{ clipboard.pks|length|default:0 }}"
+     {% if select_pks %}data-select="{{ select_pks|join:',' }}"{% endif %}
+     {% if deleted is not None %}data-deleted="{{ deleted }}"{% endif %}
      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
      style="--sbl-cols: {{ grid }}; --sbl-indent: {{ indent }}; --sbl-max-level: {{ max_level }};">
   <div class="sbl-head" role="row">

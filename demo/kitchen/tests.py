@@ -179,3 +179,93 @@ class EditingTests(TestCase):
             self.assertNotContains(page, "sbl-shove")
         finally:
             QuoteLines.can_edit = original
+
+
+class StructureTests(TestCase):
+    """Phase 3: insert, delete, move, clipboard (copy/cut/paste)."""
+
+    def setUp(self):
+        self.quote = Quote.objects.create(description="Kitchen A")
+        self.other = Quote.objects.create(description="Kitchen B")
+        rows = [  # 1 Materials / 1.1 Base / 1.2 Door / 2 Labour / 2.1 Assembly
+            (0, "T", "Materials"), (1, "N", "Base"), (1, "N", "Door"),
+            (0, "T", "Labour"), (1, "N", "Assembly"),
+        ]
+        self.lines = {
+            text: QuoteLine.objects.create(
+                quote=self.quote, position=(i + 1) * 10, level=level, recordtype=kind, description=text)
+            for i, (level, kind, text) in enumerate(rows)
+        }
+        QuoteLine.objects.create(quote=self.other, position=10, level=0, recordtype="T", description="Other")
+
+    def url(self, name, quote=None):
+        return reverse(f"kitchen:quotelines:{name}", kwargs={"parent_pk": (quote or self.quote).pk})
+
+    def outline(self, quote=None):
+        lines = QuoteLine.objects.filter(quote=quote or self.quote).order_by("position")
+        return [(line.level, line.description) for line in lines]
+
+    def pk(self, text):
+        return str(self.lines[text].pk)
+
+    def test_insert_after_and_before(self):
+        response = self.client.post(self.url("insert"), {"target": self.pk("Door"), "place": "after"})
+        self.assertContains(response, "data-autofocus")
+        self.assertEqual(self.outline()[3], (1, ""))
+        self.client.post(self.url("insert"), {"target": self.pk("Labour"), "place": "before"})
+        self.assertEqual([lvl for lvl, _ in self.outline()], [0, 1, 1, 1, 0, 0, 1])
+
+    def test_insert_after_title_becomes_first_child(self):
+        self.client.post(self.url("insert"), {"target": self.pk("Materials"), "place": "after"})
+        self.assertEqual(self.outline()[1], (1, ""))
+
+    def test_insert_into_empty_list(self):
+        empty = Quote.objects.create(description="Empty")
+        self.client.post(self.url("insert", empty), {"target": ""})
+        self.assertEqual(self.outline(empty), [(0, "")])
+
+    def test_delete_keeps_tree_valid(self):
+        response = self.client.post(self.url("delete"), {"ids": self.pk("Materials")})
+        self.assertContains(response, 'data-deleted="1"')
+        self.assertEqual(self.outline(), [(0, "Base"), (0, "Door"), (0, "Labour"), (1, "Assembly")])
+
+    def test_move_branch(self):
+        self.client.post(self.url("move"), {
+            "ids": self.pk("Labour"), "target": self.pk("Materials"), "place": "before"})
+        self.assertEqual(self.outline(), [
+            (0, "Labour"), (1, "Assembly"), (0, "Materials"), (1, "Base"), (1, "Door")])
+
+    def test_move_item_into_other_section(self):
+        response = self.client.post(self.url("move"), {
+            "ids": self.pk("Base"), "target": self.pk("Assembly"), "place": "after"})
+        self.assertContains(response, "data-select")
+        self.assertEqual(self.outline()[-1], (1, "Base"))
+
+    def test_move_into_own_branch_is_refused(self):
+        response = self.client.post(self.url("move"), {
+            "ids": self.pk("Materials"), "target": self.pk("Door"), "place": "after"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_copy_paste_with_branch(self):
+        self.client.post(self.url("clipboard"), {"op": "copy", "ids": self.pk("Labour")})
+        self.client.post(self.url("paste"), {"target": self.pk("Door"), "place": "after"})
+        # between "Door" (1) and "Labour" (0) the copied title keeps its own level
+        self.assertEqual(self.outline(), [
+            (0, "Materials"), (1, "Base"), (1, "Door"), (0, "Labour"), (1, "Assembly"),
+            (0, "Labour"), (1, "Assembly")])
+        # copy stays on the clipboard: paste again at the end
+        self.client.post(self.url("paste"), {"target": ""})
+        self.assertEqual(len(self.outline()), 9)
+
+    def test_cut_paste_into_other_quote(self):
+        response = self.client.post(self.url("clipboard"), {"op": "cut", "ids": self.pk("Materials")})
+        self.assertContains(response, "is-cut")
+        self.client.post(self.url("paste", self.other), {"target": "", "place": "after"})
+        self.assertEqual(self.outline(), [(0, "Labour"), (1, "Assembly")])
+        self.assertEqual(self.outline(self.other), [(0, "Other"), (0, "Materials"), (1, "Base"), (1, "Door")])
+        empty = self.client.post(self.url("paste", self.other), {"target": ""})
+        self.assertEqual(empty.status_code, 400)   # a cut is pasted once
+
+    def test_paste_with_empty_clipboard(self):
+        response = self.client.post(self.url("paste"), {"target": ""})
+        self.assertEqual(response.status_code, 400)

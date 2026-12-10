@@ -104,3 +104,57 @@ def test_shove_first_record_stays_at_zero():
 def test_shove_respects_max_level():
     assert shove([0, 1, 2, 3], 3, 3, max_level=2) == [0, 1, 2, 2]
     assert shove([0, 1, 1, 2], 2, 2, max_level=2) == [0, 1, 2, 2]
+
+
+from tree import branch_indices, fit_block, move_block  # noqa: E402
+
+#            0  1  2  3  4  5  6
+SECTIONS = [0, 1, 2, 2, 0, 1, 1]   # 1 / 1.1 / 1.1.1 / 1.1.2 / 2 / 2.1 / 2.2
+
+
+def test_branch_indices():
+    assert branch_indices(SECTIONS, [1]) == [1, 2, 3]
+    assert branch_indices(SECTIONS, [3, 0]) == [0, 1, 2, 3]
+    assert branch_indices(SECTIONS, [6]) == [6]
+
+
+def test_fit_block_keeps_level_when_valid():
+    assert fit_block(2, 0, [0, 1]) == [0, 1]      # a title between sections stays a title
+    assert fit_block(2, 0, [2]) == [2]            # an item there joins the section above
+    assert fit_block(0, 1, [2, 3]) == [1, 2]      # right under a title: becomes its first child
+    assert fit_block(None, 0, [3]) == [0]         # at the very top
+    assert fit_block(1, None, [0]) == [0]         # at the end
+
+
+def test_move_section_after_other_section():
+    # move "1.1" (with its children) after "2.2"
+    order, levels = move_block(SECTIONS, [1], 6, "after")
+    assert order == [0, 4, 5, 6, 1, 2, 3]
+    assert levels == [0, 0, 1, 1, 1, 2, 2]
+
+
+def test_move_before_title():
+    # move "2.2" before "2": it may stay at level 1 (joins section 1)
+    order, levels = move_block(SECTIONS, [6], 4, "before")
+    assert order == [0, 1, 2, 3, 6, 4, 5]
+    assert levels == [0, 1, 2, 2, 1, 0, 1]
+
+
+def test_move_to_end_and_into_own_branch():
+    order, levels = move_block(SECTIONS, [0], None)
+    assert order == [4, 5, 6, 0, 1, 2, 3]
+    assert levels == [0, 1, 1, 0, 1, 2, 2]
+    import pytest
+    with pytest.raises(ValueError):
+        move_block(SECTIONS, [1], 2, "after")
+
+
+from tree import delete_records  # noqa: E402
+
+
+def test_delete_moves_children_up():
+    # delete "1": 1.1 and its children move up; section 2 is untouched
+    assert delete_records(SECTIONS, [0]) == ([1, 2, 3, 4, 5, 6], [0, 1, 1, 0, 1, 1])
+    # delete a title and its sub-title: grandchildren move up two levels
+    assert delete_records(SECTIONS, [0, 1]) == ([2, 3, 4, 5, 6], [0, 0, 0, 1, 1])
+    assert delete_records([0, 1], [1]) == ([0], [0])

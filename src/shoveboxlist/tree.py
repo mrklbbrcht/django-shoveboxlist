@@ -141,3 +141,74 @@ def shove(
             j += 1
     levels[index] = new
     return normalize_levels(levels, max_level)
+
+
+def branch_indices(levels: Sequence[int], indices: Iterable[int]) -> list[int]:
+    """The given records plus everything in their branches, in list order."""
+    result: set[int] = set()
+    for i in sorted(set(indices)):
+        result.add(i)
+        j = i + 1
+        while j < len(levels) and levels[j] > levels[i]:
+            result.add(j)
+            j += 1
+    return sorted(result)
+
+
+def fit_block(previous: int | None, following: int | None, block: Sequence[int]) -> list[int]:
+    """Re-base a block of levels for the gap between two records.
+
+    The block keeps its own shape and, where it can, its own level. Its first
+    record lands between the level of the record after the gap (so that record
+    keeps a valid parent) and one deeper than the record before it.
+    """
+    if not block:
+        return []
+    upper = previous + 1 if previous is not None else 0
+    lower = min(following if following is not None else 0, upper)
+    first = max(lower, min(block[0], upper))
+    delta = first - block[0]
+    return [max(0, level + delta) for level in block]
+
+
+def move_block(
+    levels: Sequence[int],
+    indices: Iterable[int],
+    target: int | None,
+    place: str = "after",
+    max_level: int | None = None,
+) -> tuple[list[int], list[int]]:
+    """Move records (with their branches) before or after ``target``.
+
+    ``target`` None means: to the end. Returns ``(order, new_levels)`` where
+    ``order`` lists the original indices in their new order.
+    """
+    moved = branch_indices(levels, indices)
+    moved_set = set(moved)
+    if target is not None and target in moved_set:
+        raise ValueError("cannot move records into their own branch")
+    rest = [i for i in range(len(levels)) if i not in moved_set]
+    if target is None:
+        gap = len(rest)
+    else:
+        gap = rest.index(target) + (1 if place == "after" else 0)
+    previous = levels[rest[gap - 1]] if gap > 0 else None
+    following = levels[rest[gap]] if gap < len(rest) else None
+    block = fit_block(previous, following, [levels[i] for i in moved])
+    order = rest[:gap] + moved + rest[gap:]
+    new_levels = [levels[i] for i in rest[:gap]] + block + [levels[i] for i in rest[gap:]]
+    return order, normalize_levels(new_levels, max_level)
+
+
+def delete_records(levels: Sequence[int], indices: Iterable[int]) -> tuple[list[int], list[int]]:
+    """Delete records but not their branches: what was under a deleted record
+    moves up one level. Returns ``(kept_indices, new_levels)``."""
+    doomed = set(indices)
+    adjusted = list(levels)
+    for i in sorted(doomed):
+        j = i + 1
+        while j < len(levels) and levels[j] > levels[i]:
+            adjusted[j] -= 1
+            j += 1
+    kept = [i for i in range(len(levels)) if i not in doomed]
+    return kept, normalize_levels([adjusted[i] for i in kept])

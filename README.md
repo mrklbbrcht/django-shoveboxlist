@@ -9,16 +9,16 @@ Version 2 is a rewrite on top of [htmx](https://htmx.org): the server is the sin
 truth, every action is a small request that saves immediately and returns only the HTML that
 changed. Version 1 (inline formsets + vanilla JS) lives on the `master` branch.
 
-> **Status: phase 2 of 5 — editing.**
-> Display (levels, record types, numbering, subtotals, totals, shrinkable column) and editing
-> (autosave per field, shoving, record type, popup editor, version check) work.
-> Insert/delete, drag & drop and cut/copy/paste follow in phase 3.
+> **Status: phase 3 of 5 — structure.**
+> Display, editing (autosave, shoving, record type, popup, version check) and structure
+> (insert, delete, vertical drag & drop, context menu, cut/copy/paste) work.
+> Phase 4 adds expand/collapse, undo and export.
 
 | Phase | Content | Status |
 | --- | --- | --- |
 | 1 | Display: config, grid layout, levels, types, numbering, subtotals, shrinkable column | done |
 | 2 | Editing: autosave per field, type switch, shoving (grip + keys), popup editor, version check | done |
-| 3 | Structure: insert, delete, drag & drop, selection, context menu, cut/copy/paste | |
+| 3 | Structure: insert, delete, drag & drop, selection, context menu, cut/copy/paste | done |
 | 4 | Extras: expand/collapse, undo (django-reversion), keyboard, export | |
 | 5 | Packaging: browser tests, docs, PyPI | |
 
@@ -43,7 +43,16 @@ narrow it: the description column shrinks, nothing scrolls sideways.
 | Shove only the record | Shift + drag | Shift+Alt+← / Shift+Alt+→ |
 | Next record type | the round button | Alt+T |
 | Popup editor | double-click the record | Alt+Enter |
-| Select | Ctrl/⌘+click | Escape clears |
+| Select | Ctrl/⌘+click | Ctrl+A all, Escape none |
+| Context menu | right-click | Menu key or Shift+F10 |
+| Insert a record | menu | Insert (Shift+Insert: before) |
+| Move up / down (with branch) | drag the number | Alt+↑ / Alt+↓ |
+| Copy / cut (with branches) | menu | Ctrl+C / Ctrl+X |
+| Paste after / before | menu | Ctrl+V / Shift+Ctrl+V |
+| Delete | menu | Delete |
+
+Clipboard keys and Delete act on the record or selection when the record itself has focus (click
+its number), not while you type in a field, where they keep their usual meaning.
 
 Run the tests:
 
@@ -140,6 +149,12 @@ focus and scroll position back.
 - **Editing**: every editable column is saved on its own (`modelform_factory` with that one field,
   so model validation applies). `Column(..., editable=False)` makes a column read-only; the popup
   uses `edit_form` or, by default, the record type plus the editable columns.
+- **Structure**: actions work on the selection, else on the current record, always with
+  their branches (deleting is the exception: what was under a deleted record moves up one
+  level). A moved or pasted block keeps its own level where the level rule allows it.
+  The clipboard lives in the session, so you can paste into another list of the same kind
+  (e.g. another quote); a cut is pasted once. Override `new_item(request, parent)` for the
+  defaults of inserted records and `copy_item(item, parent)` to copy related objects.
 - **Versions**: each save increments `version`. A stale version gives HTTP 409; the list reloads
   and says why.
 - **htmx config**: the script adds one rule to `htmx.config.responseHandling` so that 422

@@ -45,8 +45,11 @@ class ShoveboxView(View):
             headers={"HX-Trigger": json.dumps({"sbl:conflict": {"pk": item.pk}})},
         )
 
-    def widget(self, status=200, headers=None):
+    def widget(self, status=200, headers=None, **extra):
+        """The whole list. ``extra`` reaches the templates: focus_pk (record to focus),
+        select_pks (records to select), deleted (how many were deleted)."""
         context = self.config.build(self.request, self.parent)
+        context.update(extra)
         response = TemplateResponse(self.request, self.config.template_name, context, status=status)
         for key, value in (headers or {}).items():
             response[key] = value
@@ -171,3 +174,91 @@ class EditView(ShoveboxView):
             "title": str(item) or self.config.types.get(self.config.type_of(item), ""),
         }
         return TemplateResponse(self.request, self.template_name, context, status=status)
+
+
+# --- structure (phase 3) ------------------------------------------------------------
+
+
+def parse_pks(value: str) -> list[int]:
+    pks = []
+    for part in (value or "").split(","):
+        part = part.strip()
+        if part.isdigit():
+            pks.append(int(part))
+    return pks
+
+
+class StructureView(ShoveboxView):
+    """POSTs that change the order of the list; all answer with the whole list."""
+
+    def target(self):
+        """(target_pk, place) from POST: target=<pk or empty for the end>, place=before|after."""
+        pks = parse_pks(self.request.POST.get("target", ""))
+        place = self.request.POST.get("place", "after")
+        return (pks[0] if pks else None), ("before" if place == "before" else "after")
+
+    def dom_id(self):
+        return f"sbl-{self.config.name}-{self.parent.pk}"
+
+    def bad_request(self, message):
+        return HttpResponseBadRequest(message, content_type="text/plain; charset=utf-8")
+
+
+class InsertView(StructureView):
+    def post(self, request, parent_pk):
+        target_pk, place = self.target()
+        try:
+            item = self.config.insert(request, self.parent, target_pk, place)
+        except LookupError:
+            return self.bad_request("That record no longer exists.")
+        return self.widget(focus_pk=item.pk)
+
+
+class DeleteView(StructureView):
+    def post(self, request, parent_pk):
+        pks = parse_pks(request.POST.get("ids", ""))
+        if not pks:
+            return self.bad_request("Nothing selected.")
+        count = self.config.delete(request, self.parent, pks)
+        return self.widget(deleted=count)
+
+
+class MoveView(StructureView):
+    def post(self, request, parent_pk):
+        pks = parse_pks(request.POST.get("ids", ""))
+        if not pks:
+            return self.bad_request("Nothing selected.")
+        target_pk, place = self.target()
+        try:
+            self.config.move(request, self.parent, pks, target_pk, place)
+        except ValueError:
+            return self.bad_request("Records cannot be moved into their own branch.")
+        except LookupError:
+            return self.bad_request("That record no longer exists.")
+        return self.widget(select_pks=pks)
+
+
+class ClipboardView(StructureView):
+    """POST op=copy|cut, ids=...: put records (with their branches) on the clipboard."""
+
+    def post(self, request, parent_pk):
+        op = request.POST.get("op")
+        if op not in ("copy", "cut"):
+            return self.bad_request("op must be copy or cut")
+        pks = parse_pks(request.POST.get("ids", ""))
+        if not pks:
+            return self.bad_request("Nothing selected.")
+        self.config.to_clipboard(request, self.parent, pks, op)
+        return self.widget()
+
+
+class PasteView(StructureView):
+    def post(self, request, parent_pk):
+        target_pk, place = self.target()
+        try:
+            pasted = self.config.paste(request, self.parent, target_pk, place)
+        except PermissionError:
+            raise PermissionDenied
+        except (LookupError, ValueError) as error:
+            return self.bad_request(str(error.args[0]) if error.args else "Cannot paste here.")
+        return self.widget(select_pks=pasted)

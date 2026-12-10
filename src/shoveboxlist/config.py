@@ -22,7 +22,9 @@ from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils import formats
 
-from .tree import build_tree, dotted, normalize_levels, shove
+from .tree import (
+    branch_indices, build_tree, delete_records, dotted, fit_block, move_block, normalize_levels, shove,
+)
 
 _registry: dict[str, type["ShoveboxConfig"]] = {}
 
@@ -190,6 +192,7 @@ class Row:
     has_children: bool
     collapsed: bool
     version: int = 0
+    cut: bool = False        # on the clipboard, waiting to be pasted elsewhere
     cells: list[Cell] = field(default_factory=list)
 
     @property
@@ -253,6 +256,11 @@ class ShoveboxConfig:
             path("<int:pk>/level/", views.LevelView.as_view(config=cls), name="level"),
             path("<int:pk>/type/", views.TypeView.as_view(config=cls), name="type"),
             path("<int:pk>/edit/", views.EditView.as_view(config=cls), name="edit"),
+            path("insert/", views.InsertView.as_view(config=cls), name="insert"),
+            path("delete/", views.DeleteView.as_view(config=cls), name="delete"),
+            path("move/", views.MoveView.as_view(config=cls), name="move"),
+            path("clipboard/", views.ClipboardView.as_view(config=cls), name="clipboard"),
+            path("paste/", views.PasteView.as_view(config=cls), name="paste"),
         ]
         return patterns, cls.name
 
@@ -356,6 +364,185 @@ class ShoveboxConfig:
             levels = [getattr(i, cls.level_field) for i in items]
             cls._store_levels(items, normalize_levels(levels, cls.max_level))
 
+    # --- structure: insert, delete, move, clipboard ------------------------------
+
+    CLIPBOARD_KEY = "shoveboxlist_clipboard"
+
+    @classmethod
+    def _locked(cls, request, parent) -> list:
+        return list(cls.get_queryset(request, parent).select_for_update())
+
+    @classmethod
+    def _apply_order(cls, items, levels) -> None:
+        """Store positions 10, 20, 30 ... and the levels of ``items`` in this order."""
+        changed = []
+        for n, (item, level) in enumerate(zip(items, normalize_levels(levels, cls.max_level))):
+            position = (n + 1) * 10
+            if getattr(item, cls.position_field) != position or getattr(item, cls.level_field) != level:
+                setattr(item, cls.position_field, position)
+                setattr(item, cls.level_field, level)
+                cls.bump(item)
+                changed.append(item)
+        if changed:
+            cls.model._default_manager.bulk_update(
+                changed, [cls.position_field, cls.level_field, cls.version_field]
+            )
+
+    @classmethod
+    def _gap(cls, items, target_pk, place) -> int:
+        """Index in ``items`` where something placed before/after ``target_pk`` goes."""
+        if target_pk is None:
+            return len(items)
+        index = next((n for n, i in enumerate(items) if i.pk == target_pk), None)
+        if index is None:
+            raise LookupError("That record no longer exists.")
+        return index + (1 if place == "after" else 0)
+
+    @classmethod
+    def new_item(cls, request, parent):
+        """Override to give new records other defaults."""
+        return cls.model(**{cls.parent_field: parent})
+
+    @classmethod
+    def insert(cls, request, parent, target_pk=None, place="after"):
+        """A new record right before/after ``target_pk`` (default: at the end)."""
+        with transaction.atomic():
+            items = cls._locked(request, parent)
+            levels = [getattr(i, cls.level_field) for i in items]
+            gap = cls._gap(items, target_pk, place)
+            if target_pk is None:
+                reference = levels[-1] if levels else 0
+            else:
+                reference = levels[gap - 1] if place == "after" else levels[gap]
+            previous = levels[gap - 1] if gap > 0 else None
+            following = levels[gap] if gap < len(levels) else None
+            level = fit_block(previous, following, [reference])[0]
+            item = cls.new_item(request, parent)
+            setattr(item, cls.level_field, level)
+            setattr(item, cls.position_field, 0)
+            item.save()
+            items.insert(gap, item)
+            levels.insert(gap, level)
+            cls._apply_order(items, levels)
+        return item
+
+    @classmethod
+    def delete(cls, request, parent, pks) -> int:
+        """Delete the records (not their branches: children move up where needed)."""
+        with transaction.atomic():
+            items = cls._locked(request, parent)
+            wanted = set(pks)
+            doomed = [n for n, i in enumerate(items) if i.pk in wanted]
+            if not doomed:
+                return 0
+            levels = [getattr(i, cls.level_field) for i in items]
+            kept, new_levels = delete_records(levels, doomed)
+            cls.model._default_manager.filter(pk__in=[items[n].pk for n in doomed]).delete()
+            cls._apply_order([items[n] for n in kept], new_levels)
+        return len(doomed)
+
+    @classmethod
+    def move(cls, request, parent, pks, target_pk=None, place="after") -> None:
+        """Move records with their branches before/after ``target_pk``."""
+        with transaction.atomic():
+            items = cls._locked(request, parent)
+            index = {i.pk: n for n, i in enumerate(items)}
+            moved = [index[pk] for pk in pks if pk in index]
+            if not moved:
+                return
+            target = index.get(target_pk) if target_pk is not None else None
+            if target_pk is not None and target is None:
+                raise LookupError(target_pk)
+            levels = [getattr(i, cls.level_field) for i in items]
+            order, new_levels = move_block(levels, moved, target, place, cls.max_level)
+            cls._apply_order([items[n] for n in order], new_levels)
+
+    @classmethod
+    def with_branches(cls, request, parent, pks) -> list:
+        items = list(cls.get_queryset(request, parent))
+        index = {i.pk: n for n, i in enumerate(items)}
+        levels = [getattr(i, cls.level_field) for i in items]
+        chosen = branch_indices(levels, [index[pk] for pk in pks if pk in index])
+        return [items[n].pk for n in chosen]
+
+    @classmethod
+    def clipboard(cls, request) -> dict | None:
+        data = getattr(request, "session", {}).get(cls.CLIPBOARD_KEY) if request else None
+        return data if data and data.get("list") == cls.name else None
+
+    @classmethod
+    def to_clipboard(cls, request, parent, pks, op: str) -> int:
+        pks = cls.with_branches(request, parent, pks)
+        request.session[cls.CLIPBOARD_KEY] = {
+            "list": cls.name, "op": op, "parent": parent.pk, "pks": pks,
+        }
+        return len(pks)
+
+    @classmethod
+    def copy_item(cls, item, parent):
+        """A copy of ``item`` for ``parent``. Override to copy related objects too."""
+        item.pk = None
+        item._state.adding = True
+        setattr(item, cls.parent_field, parent)
+        setattr(item, cls.version_field, 0)
+        return item
+
+    @classmethod
+    def paste(cls, request, parent, target_pk=None, place="after") -> list:
+        """Paste the clipboard before/after ``target_pk``. Returns the pasted pks.
+
+        Copy: new records. Cut: the records move (also from another list of the
+        same kind, e.g. another quote) and the clipboard is emptied.
+        """
+        clip = cls.clipboard(request)
+        if not clip:
+            raise LookupError("The clipboard is empty.")
+        source_parent = cls.get_parent(request, clip["parent"])
+        if not cls.has_permission(request, source_parent):
+            raise PermissionError
+        cut = clip["op"] == "cut"
+        if cut and not cls.can_edit(request, source_parent):
+            raise PermissionError
+        with transaction.atomic():
+            sources = list(cls.get_queryset(request, source_parent).filter(pk__in=clip["pks"]))
+            if not sources:
+                request.session.pop(cls.CLIPBOARD_KEY, None)
+                raise LookupError("The records on the clipboard no longer exist.")
+            if cut and target_pk in {s.pk for s in sources}:
+                raise ValueError("Cannot paste records into themselves.")
+            same_list = source_parent.pk == parent.pk
+            if cut and same_list:
+                cls.move(request, parent, [s.pk for s in sources], target_pk, place)
+                pasted = [s.pk for s in sources]
+            else:
+                block = [getattr(s, cls.level_field) for s in sources]
+                if cut:
+                    for s in sources:
+                        setattr(s, cls.parent_field, parent)
+                        cls.bump(s)
+                        s.save()
+                    new = sources
+                else:
+                    new = []
+                    for s in sources:
+                        copy = cls.copy_item(s, parent)
+                        copy.save()
+                        new.append(copy)
+                items = [i for i in cls._locked(request, parent) if i.pk not in {n.pk for n in new}]
+                levels = [getattr(i, cls.level_field) for i in items]
+                gap = cls._gap(items, target_pk, place)
+                previous = levels[gap - 1] if gap > 0 else None
+                following = levels[gap] if gap < len(levels) else None
+                block = fit_block(previous, following, block)
+                cls._apply_order(items[:gap] + new + items[gap:], levels[:gap] + block + levels[gap:])
+                if cut:  # close the hole in the list they came from
+                    rest = cls._locked(request, source_parent)
+                    cls._apply_order(rest, [getattr(i, cls.level_field) for i in rest])
+                pasted = [n.pk for n in new]
+        if cut:
+            request.session.pop(cls.CLIPBOARD_KEY, None)
+        return pasted
+
     @classmethod
     def _store_levels(cls, items, new_levels) -> None:
         changed = []
@@ -414,6 +601,8 @@ class ShoveboxConfig:
         )
 
         prefix = f"sbl-{cls.name}-{parent.pk}"
+        clip = cls.clipboard(request)
+        cut_pks = set(clip["pks"]) if clip and clip["op"] == "cut" else set()
         rows = []
         for node in nodes:
             if node.hidden:
@@ -455,6 +644,7 @@ class ShoveboxConfig:
                     has_children=node.has_children,
                     collapsed=node.collapsed and node.has_children,
                     version=getattr(item, cls.version_field, 0),
+                    cut=item.pk in cut_pks,
                     cells=cls.merge_hidden(cells),
                 )
             )
@@ -479,6 +669,7 @@ class ShoveboxConfig:
             "label": cls.label or str(parent),
             "number_label": cls.number_label,
             "editing": editing,
+            "clipboard": clip,
             "urls": {
                 "list": reverse(f"{ns}:list", kwargs={"parent_pk": parent.pk}),
                 # templates append "<pk>/field/<name>/" etc. to this base
