@@ -88,7 +88,9 @@
   text-overflow: ellipsis;   /* the shrinkable field: full text in its title tooltip */
 }
 .sbl-num { font-variant-numeric: tabular-nums; color: #444; }
-.sbl-twisty { display: inline-block; width: 1em; color: #666; }
+.sbl-twisty { display: inline-block; width: 1.1em; padding: 0; border: 0; background: none; color: #666; font: inherit; line-height: 1; }
+button.sbl-twisty { cursor: pointer; border-radius: 3px; }
+button.sbl-twisty:hover { background: rgba(0, 0, 0, 0.08); color: #222; }
 
 .is-end { text-align: right; font-variant-numeric: tabular-nums; }
 .is-subtotal { font-weight: 700; }
@@ -201,6 +203,16 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
 .sbl-form-buttons button { padding: 0.4rem 0.9rem; border: 1px solid #bbb; border-radius: 4px; background: #fff; font: inherit; cursor: pointer; }
 .sbl-form-buttons .sbl-primary { background: #3d8bd9; border-color: #3d8bd9; color: #fff; }
 
+.sbl-toast button {
+  margin-left: 0.8rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid #888;
+  border-radius: 4px;
+  background: #444;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
 .sbl-toast {
   position: fixed;
   right: 1rem;

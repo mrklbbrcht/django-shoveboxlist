@@ -38,3 +38,27 @@ class Clipboard(models.Model):
 
     def __str__(self):
         return f"{self.user} · {self.list}"
+
+
+class UndoStep(models.Model):
+    """A snapshot of one or more lists, taken before a change (undo) or before an
+    undo (redo). ``after`` fingerprints the lists right after the change, so an
+    undo is refused when someone changed them since."""
+
+    UNDO, REDO = "undo", "redo"
+
+    owner = models.CharField(max_length=100, db_index=True)   # "u:<user pk>" or "s:<session key>"
+    list = models.CharField(max_length=100)
+    parent = models.CharField(max_length=64)                  # the list the user was working in
+    kind = models.CharField(max_length=4, default=UNDO)
+    label = models.CharField(max_length=100, blank=True)
+    data = models.JSONField(default=dict)                     # {parent pk: serialized records}
+    after = models.CharField(max_length=64, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created", "-pk"]
+        indexes = [models.Index(fields=["owner", "list", "parent", "kind"], name="sbl_undo_lookup")]
+
+    def __str__(self):
+        return f"{self.kind} {self.label} ({self.list} {self.parent})"

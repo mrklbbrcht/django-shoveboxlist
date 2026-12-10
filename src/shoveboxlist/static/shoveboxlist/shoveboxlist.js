@@ -87,6 +87,22 @@
       const grip = next.querySelector(".sbl-shove");
       if (grip) grip.value = shown;   // keep each grip on its record
     }
+    previewNumbers(list);
+  }
+
+  /** Live preview of the default numbering (1, 1.1, 1.1.2) while shoving.
+   *  The server sends the real numbers when the grip is released. */
+  function previewNumbers(list) {
+    if (list.dataset.numbering !== "dotted") return;
+    const counters = [];
+    for (const row of list.querySelectorAll(ROW)) {
+      const level = Number(row.style.getPropertyValue("--level") || row.dataset.level);
+      counters.length = Math.min(counters.length, level + 1);
+      if (counters.length === level + 1) counters[level] += 1;
+      else { while (counters.length < level) counters.push(1); counters.push(1); }
+      const number = row.querySelector(".sbl-number");
+      if (number) number.textContent = counters.join(".");
+    }
   }
 
   document.addEventListener("input", (event) => {
@@ -198,7 +214,7 @@
 
   document.addEventListener("dblclick", (event) => {
     const row = event.target.closest(ROW);
-    if (!row || event.target.closest(".sbl-shove, .sbl-type")) return;
+    if (!row || event.target.closest(".sbl-shove, .sbl-type, .sbl-twisty")) return;
     window.getSelection?.()?.removeAllRanges();
     openEditor(row);
   });
@@ -217,8 +233,15 @@
       }
       if (list.dataset.deleted !== undefined) {
         selectionOf(list).clear();
-        toast(`${list.dataset.deleted} record(s) deleted.`);
+        const id = list.id;
+        toast(`${list.dataset.deleted} record(s) deleted.`, {
+          label: "Undo", run: () => actions.undo(document.getElementById(id)),
+        });
         delete list.dataset.deleted;
+      }
+      if (list.dataset.message) {
+        toast(list.dataset.message);
+        delete list.dataset.message;
       }
       const fresh = list.querySelector("[data-autofocus]");
       if (fresh) {
@@ -263,13 +286,21 @@
     if (list && window.htmx) htmx.ajax("GET", list.dataset.url, { target: `#${list.id}`, swap: "outerHTML" });
   }
 
-  function toast(message) {
+  function toast(message, action = null) {
+    document.querySelectorAll(".sbl-toast").forEach((old) => old.remove());
     const note = document.createElement("div");
     note.className = "sbl-toast";
     note.setAttribute("role", "status");
     note.textContent = message;
+    if (action) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = action.label;
+      button.addEventListener("click", () => { note.remove(); action.run(); });
+      note.append(button);
+    }
     document.body.append(note);
-    setTimeout(() => note.remove(), 5000);
+    setTimeout(() => note.remove(), action ? 8000 : 5000);
   }
 
   document.addEventListener("htmx:responseError", (event) => {
@@ -334,6 +365,13 @@
       applySelection(list);
     },
     "select-none": (list) => { selectionOf(list).clear(); applySelection(list); },
+    undo: (list) => post(list, "undo/", {}),
+    redo: (list) => post(list, "redo/", {}),
+    "collapse-all": (list) => post(list, "toggle-all/", { collapsed: "1" }),
+    "expand-all": (list) => post(list, "toggle-all/", { collapsed: "0" }),
+    collapse: (list, row) => row?.matches("[aria-expanded=true]") && post(list, `${row.dataset.pk}/toggle/`, { collapsed: "1" }),
+    expand: (list, row) => row?.matches("[aria-expanded=false]") && post(list, `${row.dataset.pk}/toggle/`, { collapsed: "0" }),
+    export: (list) => { window.location.href = `${list.dataset.url}export/`; },
     "move-up": (list, row) => moveStep(list, row, -1),
     "move-down": (list, row) => moveStep(list, row, +1),
   };
@@ -397,6 +435,18 @@
         <button type="button" role="menuitem" data-action="select-all"><span>Select all</span><kbd>Ctrl+A</kbd></button>
         <button type="button" role="menuitem" data-action="select-invert"><span>Invert selection</span><kbd></kbd></button>
         <button type="button" role="menuitem" data-action="select-none"><span>Select none</span><kbd>Esc</kbd></button>
+      </div>
+    </div>
+    <hr>
+    <button type="button" role="menuitem" data-action="undo"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
+    <button type="button" role="menuitem" data-action="redo"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
+    <hr>
+    <div class="sbl-sub">
+      <button type="button" role="menuitem" aria-haspopup="menu"><span>View</span><kbd>▸</kbd></button>
+      <div class="sbl-menu sbl-submenu" role="menu">
+        <button type="button" role="menuitem" data-action="collapse-all"><span>Collapse all</span><kbd></kbd></button>
+        <button type="button" role="menuitem" data-action="expand-all"><span>Expand all</span><kbd></kbd></button>
+        <button type="button" role="menuitem" data-action="export"><span>Export to Excel</span><kbd></kbd></button>
       </div>
     </div>
     <hr>
@@ -505,6 +555,10 @@
     else if (!inText && ctrl && event.key.toLowerCase() === "v") action = event.shiftKey ? "paste-before" : "paste-after";
     else if (!inText && ctrl && event.key.toLowerCase() === "a") action = "select-all";
     else if (!inText && event.key === "Delete") action = "delete";
+    else if (!inText && ctrl && event.key.toLowerCase() === "z") action = event.shiftKey ? "redo" : "undo";
+    else if (!inText && ctrl && event.key.toLowerCase() === "y") action = "redo";
+    else if (event.target === row && !event.altKey && event.key === "ArrowLeft") action = "collapse";
+    else if (event.target === row && !event.altKey && event.key === "ArrowRight") action = "expand";
     else if ((event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) && row) {
       const r = row.getBoundingClientRect();
       openMenu(list, row, r.left + 40, r.top + r.height);

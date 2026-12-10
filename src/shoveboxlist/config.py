@@ -261,6 +261,11 @@ class ShoveboxConfig:
             path("move/", views.MoveView.as_view(config=cls), name="move"),
             path("clipboard/", views.ClipboardView.as_view(config=cls), name="clipboard"),
             path("paste/", views.PasteView.as_view(config=cls), name="paste"),
+            path("<int:pk>/toggle/", views.ToggleView.as_view(config=cls), name="toggle"),
+            path("toggle-all/", views.ToggleAllView.as_view(config=cls), name="toggle_all"),
+            path("undo/", views.UndoView.as_view(config=cls), name="undo"),
+            path("redo/", views.RedoView.as_view(config=cls), name="redo"),
+            path("export/", views.ExportView.as_view(config=cls), name="export"),
         ]
         return patterns, cls.name
 
@@ -412,8 +417,15 @@ class ShoveboxConfig:
             gap = cls._gap(items, target_pk, place)
             if target_pk is None:
                 reference = levels[-1] if levels else 0
+            elif place == "after":
+                target = gap - 1
+                reference = levels[target]
+                if getattr(items[target], cls.collapsed_field, False):
+                    # after a collapsed record: behind its hidden branch, not inside it
+                    while gap < len(levels) and levels[gap] > reference:
+                        gap += 1
             else:
-                reference = levels[gap - 1] if place == "after" else levels[gap]
+                reference = levels[gap]
             previous = levels[gap - 1] if gap > 0 else None
             following = levels[gap] if gap < len(levels) else None
             level = fit_block(previous, following, [reference])[0]
@@ -464,6 +476,17 @@ class ShoveboxConfig:
         levels = [getattr(i, cls.level_field) for i in items]
         chosen = branch_indices(levels, [index[pk] for pk in pks if pk in index])
         return [items[n].pk for n in chosen]
+
+    @classmethod
+    def toggle(cls, request, parent, pk, collapsed: bool | None = None) -> None:
+        """Collapse or expand one record (a view setting: no version change, no undo)."""
+        item = cls.get_item(request, parent, pk)
+        value = not getattr(item, cls.collapsed_field) if collapsed is None else collapsed
+        cls.get_queryset(request, parent).filter(pk=item.pk).update(**{cls.collapsed_field: value})
+
+    @classmethod
+    def toggle_all(cls, request, parent, collapsed: bool) -> None:
+        cls.get_queryset(request, parent).update(**{cls.collapsed_field: collapsed})
 
     # The clipboard: per logged-in user in the database (shared by all their browsers),
     # else in the session.
@@ -699,6 +722,8 @@ class ShoveboxConfig:
             "number_label": cls.number_label,
             "editing": editing,
             "clipboard": clip,
+            # the script can preview the default numbering live while shoving
+            "live_numbering": cls.numbering is dotted,
             "urls": {
                 "list": reverse(f"{ns}:list", kwargs={"parent_pk": parent.pk}),
                 # templates append "<pk>/field/<name>/" etc. to this base

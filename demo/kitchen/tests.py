@@ -285,3 +285,117 @@ class StructureTests(TestCase):
         self.client.post(self.url("clipboard"), {"op": "copy", "ids": self.pk("Labour")})
         response = Client().post(self.url("paste", self.other), {"target": ""})
         self.assertEqual(response.status_code, 400)
+
+
+class Phase4Tests(TestCase):
+    """Collapse/expand, undo/redo, export."""
+
+    def setUp(self):
+        self.quote = Quote.objects.create(description="Kitchen A")
+        self.other = Quote.objects.create(description="Kitchen B")
+        rows = [
+            (0, "T", "Materials", 0, 0), (1, "N", "Base", 2, "80.00"), (1, "N", "Door", 5, "11.00"),
+            (0, "T", "Labour", 0, 0), (1, "N", "Assembly", 4, "50.00"),
+        ]
+        self.lines = {
+            text: QuoteLine.objects.create(
+                quote=self.quote, position=(i + 1) * 10, level=level, recordtype=kind,
+                description=text, quantity=qty, unit_price=price)
+            for i, (level, kind, text, qty, price) in enumerate(rows)
+        }
+
+    def url(self, name, quote=None, **kwargs):
+        kwargs["parent_pk"] = (quote or self.quote).pk
+        return reverse(f"kitchen:quotelines:{name}", kwargs=kwargs)
+
+    def outline(self, quote=None):
+        lines = QuoteLine.objects.filter(quote=quote or self.quote).order_by("position")
+        return [(line.level, line.description) for line in lines]
+
+    def pk(self, text):
+        return self.lines[text].pk
+
+    # --- collapse / expand
+
+    def test_toggle_hides_and_shows_the_branch(self):
+        response = self.client.post(self.url("toggle", pk=self.pk("Materials")))
+        self.assertNotContains(response, 'value="Base"')
+        self.assertContains(response, 'aria-expanded="false"')
+        response = self.client.post(self.url("toggle", pk=self.pk("Materials")))
+        self.assertContains(response, 'value="Base"')
+
+    def test_toggle_all(self):
+        response = self.client.post(self.url("toggle_all"), {"collapsed": "1"})
+        self.assertNotContains(response, 'value="Assembly"')
+        response = self.client.post(self.url("toggle_all"), {"collapsed": "0"})
+        self.assertContains(response, 'value="Assembly"')
+
+    def test_insert_after_collapsed_record_goes_behind_its_branch(self):
+        self.client.post(self.url("toggle", pk=self.pk("Materials")), {"collapsed": "1"})
+        self.client.post(self.url("insert"), {"target": self.pk("Materials"), "place": "after"})
+        self.assertEqual(self.outline()[3], (0, ""))
+
+    # --- undo / redo
+
+    def test_undo_and_redo_delete(self):
+        self.client.post(self.url("delete"), {"ids": self.pk("Materials")})
+        self.assertEqual(len(self.outline()), 4)
+        response = self.client.post(self.url("undo"))
+        self.assertContains(response, "Undone: Delete")
+        self.assertEqual(self.outline()[0], (0, "Materials"))
+        self.assertEqual(self.outline()[1], (1, "Base"))
+        self.client.post(self.url("redo"))
+        self.assertEqual(len(self.outline()), 4)
+
+    def test_undo_field_edit(self):
+        door = self.lines["Door"]
+        self.client.post(self.url("field", pk=door.pk, field="quantity"), {"quantity": "9", "version": 0})
+        self.client.post(self.url("undo"))
+        door.refresh_from_db()
+        self.assertEqual(door.quantity, Decimal("5"))
+
+    def test_failed_change_leaves_no_undo_step(self):
+        self.client.post(self.url("field", pk=self.pk("Door"), field="quantity"), {"quantity": "x", "version": 0})
+        self.assertEqual(self.client.post(self.url("undo")).status_code, 400)
+
+    def test_undo_refused_after_someone_else_changed_the_list(self):
+        self.client.post(self.url("move"), {"ids": str(self.pk("Labour")), "target": str(self.pk("Materials")),
+                                            "place": "before"})
+        version = QuoteLine.objects.get(pk=self.pk("Door")).version   # the move changed it
+        someone_else = Client().post(self.url("field", pk=self.pk("Door"), field="description"),
+                                     {"description": "Door (changed)", "version": version})
+        self.assertEqual(someone_else.status_code, 200)
+        response = self.client.post(self.url("undo"))
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.outline()[0], (0, "Labour"))     # nothing was thrown away
+
+    def test_undo_cut_paste_between_quotes(self):
+        self.client.post(self.url("clipboard"), {"op": "cut", "ids": str(self.pk("Labour"))})
+        self.client.post(self.url("paste", self.other), {"target": ""})
+        self.assertEqual(len(self.outline(self.other)), 2)
+        self.client.post(self.url("undo", self.other))
+        self.assertEqual(self.outline(self.other), [])
+        self.assertEqual(self.outline()[-2:], [(0, "Labour"), (1, "Assembly")])
+
+    def test_nothing_to_undo(self):
+        response = self.client.post(self.url("undo"))
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.content.decode(), "Nothing to undo.")
+
+    # --- export
+
+    def test_export_csv(self):
+        response = self.client.get(self.url("export"), {"format": "csv"})
+        self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
+        content = response.content.decode("utf-8-sig")
+        self.assertIn("1.1;1;N;", content)
+        self.assertIn("Assembly", content)
+
+    def test_export_xlsx(self):
+        try:
+            import xlsxwriter  # noqa: F401
+        except ImportError:
+            self.skipTest("xlsxwriter not installed")
+        response = self.client.get(self.url("export"))
+        self.assertEqual(response.content[:2], b"PK")      # a zip: .xlsx
+        self.assertIn("kitchen-a.xlsx", response["Content-Disposition"])

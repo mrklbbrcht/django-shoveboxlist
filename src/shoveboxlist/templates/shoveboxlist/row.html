@@ -20,7 +20,9 @@
       hx-include="#{{ row.dom_id }}-v" hx-target="#{{ dom_id }}" hx-swap="outerHTML">{{ row.recordtype }}</button>
     {% else %}<span class="sbl-type" title="{{ row.type_label }}">{{ row.recordtype }}</span>{% endif %}
   </div>
-  <div class="sbl-num" role="gridcell">{% if row.has_children %}<span class="sbl-twisty" aria-hidden="true">{{ row.collapsed|yesno:"▸,▾" }}</span>{% endif %}{{ row.number }}</div>
+  <div class="sbl-num" role="gridcell">{% if row.has_children %}{% if editing %}<button type="button" class="sbl-twisty" id="{{ row.dom_id }}-twisty"
+      aria-label="{{ row.collapsed|yesno:'Expand,Collapse' }}" title="{{ row.collapsed|yesno:'Expand (→),Collapse (←)' }}"
+      hx-post="{{ urls.base }}{{ row.pk }}/toggle/" hx-target="#{{ dom_id }}" hx-swap="outerHTML">{{ row.collapsed|yesno:"▸,▾" }}</button>{% else %}<span class="sbl-twisty" aria-hidden="true">{{ row.collapsed|yesno:"▸,▾" }}</span>{% endif %}{% endif %}<span class="sbl-number">{{ row.number }}</span></div>
   {% for cell in row.cells %}{% include "shoveboxlist/cell.html" %}
   {% endfor %}
 </div>

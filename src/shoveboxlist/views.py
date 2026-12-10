@@ -6,6 +6,8 @@ from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.template.response import TemplateResponse
 from django.views import View
 
+from . import export, undo
+
 
 
 class ShoveboxView(View):
@@ -45,6 +47,20 @@ class ShoveboxView(View):
             headers={"HX-Trigger": json.dumps({"sbl:conflict": {"pk": item.pk}})},
         )
 
+    def undoable(self, label, action, parent_pks=None):
+        """Run ``action`` (returns a response) with an undo snapshot taken before it."""
+        step = undo.record(self.request, self.config, self.parent, parent_pks or [self.parent.pk], label)
+        try:
+            response = action()
+        except BaseException:
+            undo.discard(step)
+            raise
+        if response.status_code >= 400:
+            undo.discard(step)
+        else:
+            undo.finish(step, self.config)
+        return response
+
     def widget(self, status=200, headers=None, **extra):
         """The whole list. ``extra`` reaches the templates: focus_pk (record to focus),
         select_pks (records to select), deleted (how many were deleted)."""
@@ -71,7 +87,12 @@ class FieldView(ShoveboxView):
     it: computed cells, subtotals, totals and the record's version.
     """
 
-    def post(self, request, parent_pk, pk, field):
+    def post(self, request, *args, **kwargs):
+        column = next((c for c in self.config.columns if c.name == kwargs.get("field")), None)
+        label = f"Edit {column.label}" if column else "Edit"
+        return self.undoable(label, lambda: self.change(request, *args, **kwargs))
+
+    def change(self, request, parent_pk, pk, field):
         item = self.get_item(pk)
         if conflict := self.version_conflict(item):
             return conflict
@@ -110,7 +131,10 @@ class FieldView(ShoveboxView):
 class LevelView(ShoveboxView):
     """POST level=<n> [only=1]: shove a record (with its branch, unless only=1)."""
 
-    def post(self, request, parent_pk, pk):
+    def post(self, request, *args, **kwargs):
+        return self.undoable("Shove", lambda: self.change(request, *args, **kwargs))
+
+    def change(self, request, parent_pk, pk):
         item = self.get_item(pk)
         if conflict := self.version_conflict(item):
             return conflict
@@ -126,7 +150,10 @@ class LevelView(ShoveboxView):
 class TypeView(ShoveboxView):
     """POST type=<key>: change the record type (fields shown and numbering change)."""
 
-    def post(self, request, parent_pk, pk):
+    def post(self, request, *args, **kwargs):
+        return self.undoable("Change record type", lambda: self.change(request, *args, **kwargs))
+
+    def change(self, request, parent_pk, pk):
         item = self.get_item(pk)
         if conflict := self.version_conflict(item):
             return conflict
@@ -147,7 +174,10 @@ class EditView(ShoveboxView):
         item = self.get_item(pk)
         return self.render_form(self.config.popup_form()(instance=item), item)
 
-    def post(self, request, parent_pk, pk):
+    def post(self, request, *args, **kwargs):
+        return self.undoable("Edit record", lambda: self.change(request, *args, **kwargs))
+
+    def change(self, request, parent_pk, pk):
         item = self.get_item(pk)
         if conflict := self.version_conflict(item):
             return conflict
@@ -205,7 +235,10 @@ class StructureView(ShoveboxView):
 
 
 class InsertView(StructureView):
-    def post(self, request, parent_pk):
+    def post(self, request, *args, **kwargs):
+        return self.undoable("Insert", lambda: self.change(request, *args, **kwargs))
+
+    def change(self, request, parent_pk):
         target_pk, place = self.target()
         try:
             item = self.config.insert(request, self.parent, target_pk, place)
@@ -215,7 +248,10 @@ class InsertView(StructureView):
 
 
 class DeleteView(StructureView):
-    def post(self, request, parent_pk):
+    def post(self, request, *args, **kwargs):
+        return self.undoable("Delete", lambda: self.change(request, *args, **kwargs))
+
+    def change(self, request, parent_pk):
         pks = parse_pks(request.POST.get("ids", ""))
         if not pks:
             return self.bad_request("Nothing selected.")
@@ -224,7 +260,10 @@ class DeleteView(StructureView):
 
 
 class MoveView(StructureView):
-    def post(self, request, parent_pk):
+    def post(self, request, *args, **kwargs):
+        return self.undoable("Move", lambda: self.change(request, *args, **kwargs))
+
+    def change(self, request, parent_pk):
         pks = parse_pks(request.POST.get("ids", ""))
         if not pks:
             return self.bad_request("Nothing selected.")
@@ -253,7 +292,14 @@ class ClipboardView(StructureView):
 
 
 class PasteView(StructureView):
-    def post(self, request, parent_pk):
+    def post(self, request, *args, **kwargs):
+        parents = [self.parent.pk]
+        clip = self.config.clipboard(request)
+        if clip and clip["op"] == "cut":
+            parents.append(clip["parent"])   # a cut from another list changes that one too
+        return self.undoable("Paste", lambda: self.change(request, *args, **kwargs), parents)
+
+    def change(self, request, parent_pk):
         target_pk, place = self.target()
         try:
             pasted = self.config.paste(request, self.parent, target_pk, place)
@@ -262,3 +308,52 @@ class PasteView(StructureView):
         except (LookupError, ValueError) as error:
             return self.bad_request(str(error.args[0]) if error.args else "Cannot paste here.")
         return self.widget(select_pks=pasted)
+
+
+# --- phase 4 ----------------------------------------------------------------------------
+
+
+class ToggleView(ShoveboxView):
+    """POST [collapsed=1|0]: collapse/expand a record (toggles without the parameter)."""
+
+    def post(self, request, parent_pk, pk):
+        value = request.POST.get("collapsed")
+        collapsed = None if value is None else value in ("1", "true", "on")
+        self.config.toggle(request, self.parent, pk, collapsed)
+        return self.widget()
+
+
+class ToggleAllView(ShoveboxView):
+    """POST collapsed=1|0: collapse or expand every record."""
+
+    def post(self, request, parent_pk):
+        self.config.toggle_all(request, self.parent, request.POST.get("collapsed") in ("1", "true", "on"))
+        return self.widget()
+
+
+class UndoView(ShoveboxView):
+    redo = False
+
+    def post(self, request, parent_pk):
+        try:
+            if self.redo:
+                label = undo.redo(request, self.config, self.parent)
+            else:
+                label = undo.undo(request, self.config, self.parent)
+        except undo.CannotUndo as error:
+            return HttpResponseBadRequest(str(error), content_type="text/plain; charset=utf-8")
+        verb = "Redone" if self.redo else "Undone"
+        return self.widget(message=f"{verb}: {label}" if label else verb)
+
+
+class RedoView(UndoView):
+    redo = True
+
+
+class ExportView(ShoveboxView):
+    """GET ?format=xlsx (default; CSV when xlsxwriter is not installed) or ?format=csv."""
+
+    def get(self, request, parent_pk):
+        if request.GET.get("format") == "csv":
+            return export.csv_response(self.config, request, self.parent)
+        return export.xlsx_response(self.config, request, self.parent)

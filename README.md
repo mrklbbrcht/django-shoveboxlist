@@ -9,17 +9,16 @@ Version 2 is a rewrite on top of [htmx](https://htmx.org): the server is the sin
 truth, every action is a small request that saves immediately and returns only the HTML that
 changed. Version 1 (inline formsets + vanilla JS) lives on the `master` branch.
 
-> **Status: phase 3 of 5 — structure.**
-> Display, editing (autosave, shoving, record type, popup, version check) and structure
-> (insert, delete, vertical drag & drop, context menu, cut/copy/paste) work.
-> Phase 4 adds expand/collapse, undo and export.
+> **Status: phase 4 of 5 — extras.**
+> Display, editing, structure, and now expand/collapse, undo/redo, live numbering while
+> shoving and export to Excel/CSV. Phase 5: packaging (browser tests, docs, PyPI).
 
 | Phase | Content | Status |
 | --- | --- | --- |
 | 1 | Display: config, grid layout, levels, types, numbering, subtotals, shrinkable column | done |
 | 2 | Editing: autosave per field, type switch, shoving (grip + keys), popup editor, version check | done |
 | 3 | Structure: insert, delete, drag & drop, selection, context menu, cut/copy/paste | done |
-| 4 | Extras: expand/collapse, undo (django-reversion), keyboard, export | |
+| 4 | Extras: expand/collapse, undo/redo, live numbering preview, export | done |
 | 5 | Packaging: browser tests, docs, PyPI | |
 
 ## Try the demo
@@ -51,6 +50,9 @@ narrow it: the description column shrinks, nothing scrolls sideways.
 | Copy / cut (with branches) | menu | Ctrl+C / Ctrl+X |
 | Paste after / before | menu | Ctrl+V / Shift+Ctrl+V |
 | Delete | menu | Delete |
+| Collapse / expand | ▾ / ▸ at the number, menu *View* | ← / → on a focused record |
+| Undo / redo | menu, *Undo* in the message after deleting | Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) |
+| Export to Excel | menu *View* | |
 
 Clipboard keys and Delete act on the record or selection when the record itself has focus (click
 its number), not while you type in a field, where they keep their usual meaning.
@@ -65,8 +67,9 @@ cd demo && python manage.py test kitchen
 ## Using it in your project
 
 **1. Install** (from this branch for now), add `"shoveboxlist"` to `INSTALLED_APPS` (it needs
-`django.contrib.auth` and sessions) and run `python manage.py migrate`: the app has one table,
-the clipboard of logged-in users.
+`django.contrib.auth` and sessions) and run `python manage.py migrate`: the app has two tables,
+the clipboard of logged-in users and the undo steps. Optional: `pip install xlsxwriter` for
+the Excel export.
 
 **2. Model**: subclass `ShoveboxItem`. It adds `position`, `level`, `recordtype`,
 `collapsed` and `version`. Add a ForeignKey to the object that owns the list.
@@ -160,6 +163,13 @@ focus and scroll position back.
   the same kind (e.g. another quote); a cut is pasted once. Shift+right-click gives the
   browser's own menu. Override `new_item(request, parent)` for the
   defaults of inserted records and `copy_item(item, parent)` to copy related objects.
+- **Undo/redo**: every change (a field, a shove, a move, a paste, …) first stores a snapshot
+  of the list(s) involved (table `shoveboxlist_undostep`, the last 25 per user and list).
+  Undo restores it with the same primary keys. When the list has changed since (someone else,
+  or you in another window), undo is refused rather than throwing that work away. Collapsing
+  is a view setting and not undoable.
+- **Export**: `export/` gives an .xlsx with Excel outline groups per level (needs
+  `xlsxwriter`; without it, or with `?format=csv`, a CSV with `;` separators).
 - **Versions**: each save increments `version`. A stale version gives HTTP 409; the list reloads
   and says why.
 - **htmx config**: the script adds one rule to `htmx.config.responseHandling` so that 422
