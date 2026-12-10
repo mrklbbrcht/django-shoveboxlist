@@ -1,0 +1,9 @@
+<div class="sbl-row" role="row" id="{{ row.dom_id }}" data-pk="{{ row.pk }}"
+     data-type="{{ row.recordtype }}" aria-level="{{ row.aria_level }}"
+     {% if row.has_children %}aria-expanded="{{ row.collapsed|yesno:'false,true' }}"{% endif %}
+     style="--level: {{ row.level }};">
+  <div class="sbl-grip" role="gridcell" title="{{ row.type_label }}, level {{ row.level }}"></div>
+  <div class="sbl-num" role="gridcell">{% if row.has_children %}<span class="sbl-twisty" aria-hidden="true">{{ row.collapsed|yesno:"▸,▾" }}</span>{% endif %}{{ row.number }}</div>
+  {% for cell in row.cells %}<div class="sbl-cell {{ cell.css }}" role="gridcell"{% if cell.span > 1 %} style="grid-column: span {{ cell.span }};"{% endif %}{% if cell.column.shrinkable and cell.text %} title="{{ cell.text }}"{% endif %}>{{ cell.text }}</div>
+  {% endfor %}
+</div>

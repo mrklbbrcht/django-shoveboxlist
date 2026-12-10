@@ -1,136 +1,138 @@
-# Django-Shoveboxlist
+# Django-Shoveboxlist 2 (htmx)
 
+[![Watch the video of version 1](https://i9.ytimg.com/vi_webp/BFx_OxTRm7U/mq1.webp?sqp=CKTBlKcG-oaymwEmCMACELQB8quKqQMa8AEB-AH-CYACugWKAgwIABABGEogZShFMA8=&rs=AOn4CLD8a_ttc1HqHp-AzU4DYfU3k0UVSw)](https://www.youtube.com/watch?v=BFx_OxTRm7U)
 
+A hierarchical list widget that combines a table and a tree. What the widget is and how it
+behaves: [shoveboxlist_user.md](./shoveboxlist_user.md).
 
-[![Watch the video](https://i9.ytimg.com/vi_webp/BFx_OxTRm7U/mq1.webp?sqp=CKTBlKcG-oaymwEmCMACELQB8quKqQMa8AEB-AH-CYACugWKAgwIABABGEogZShFMA8=&rs=AOn4CLD8a_ttc1HqHp-AzU4DYfU3k0UVSw)](https://www.youtube.com/watch?v=BFx_OxTRm7U)
+Version 2 is a rewrite on top of [htmx](https://htmx.org): the server is the single source of
+truth, every action is a small request that saves immediately and returns only the HTML that
+changed. Version 1 (inline formsets + vanilla JS) lives on the `master` branch.
 
+> **Status: phase 1 of 5 — read-only display.**
+> Levels, record types, automatic numbering, subtotals, totals, collapsed branches and the
+> shrinkable column work. Editing, shoving and drag & drop follow in the next phases.
 
+| Phase | Content | Status |
+| --- | --- | --- |
+| 1 | Display: config, grid layout, levels, types, numbering, subtotals, shrinkable column | done |
+| 2 | Editing: autosave per field, type switch, shoving (grip + keys), popup editor, version check | |
+| 3 | Structure: insert, delete, drag & drop, selection, context menu, cut/copy/paste | |
+| 4 | Extras: expand/collapse, undo (django-reversion), keyboard, export | |
+| 5 | Packaging: browser tests, docs, PyPI | |
 
-Features [here](./shoveboxlist_user.md) 
+## Try the demo
 
-
-## 1. pip install django-shoveboxlist
-
-Note: Possibly you need to install django-calculation
-
-## 2. Add "shoveboxlist" to your INSTALLED_APPS setting like this::
-
-```
-	INSTALLED_APPS = [
-		...
-		'shoveboxlist',
-	]
-```
-
-
-## 3. Define your Model to be used 
-
-An integer field to indicate the level and a character field that characterizes the tri-state button states are **mandatory**.
-
-example
-
-```
-# Bill Of Materials Model
-class Bom(models.Model):
-    class RecordType(models.TextChoices): 
-        N = 'N', 'Normal items'
-        T = 'T', 'Title'
-        C = 'C',  'Comment'
-
-    class UnitTypes(models.TextChoices): 
-        LS = "LS", "Lump Sum"
-        FQ = "FQ", "Fixed Quantity"
-        EQ = "EQ",  'Estimated Quantity'
-
-    class Units(models.IntegerChoices):
-        PC = 1 , 'Piece'
-        M = 2 , 'm'
-        M2 = 3 ,'m²'
-        HR = 4 , 'hour'
-
-    package = models.ForeignKey(Package,on_delete=models.CASCADE)
-    level = models.IntegerField(default=0)
-    recordtype = models.CharField( max_length=1, choices=RecordType.choices, default= RecordType.N)
-    ref = models.CharField(verbose_name='Reference',max_length=20,blank=True,default='')  
-    article = models.CharField(verbose_name='Article',max_length=20,blank=True, default="")  
-    description = models.CharField(max_length=120,verbose_name='Price Item',blank=True,default="")
-    unit_type =  models.CharField( max_length=2, verbose_name='Unit Type',choices=UnitTypes.choices, default= UnitTypes.FQ ) 
-    unit =  models.IntegerField(choices=Units.choices, default= Units.PC) 
-    quantity = models.DecimalField(verbose_name='Aantal',default=0, max_digits=9, decimal_places=2)
-    unit_price = models.DecimalField(verbose_name='Unit Price',default=0, max_digits=9, decimal_places=2)
-
-    def __str__(self):
-        return self.description + " "+ str(self.quantity) +" "+self.unit_type+" "+str(self.unit_price)
-
-    class Meta:
-       ordering=["ref"]
-
-     
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install "Django>=5.2"
+cd demo
+python manage.py migrate
+python manage.py loaddata kitchen
+python manage.py runserver
 ```
 
-## 4. Defining your form:
+Open http://localhost:8000/ for the kitchen quote. Drag the lower-right corner of the list to
+narrow it: the description column shrinks, nothing scrolls sideways. To change data in phase 1,
+use the admin (`python manage.py createsuperuser`, then *edit in admin*).
 
-Define a Form by subclassing ShoveBox. For styling and event response reasons, all fields of the form have to have its widgets specified by using a Shoveboxlist compatible widget
+Run the tests:
 
-Tri-state selection button :
-To define if a field will be visible for each of the three positions, a visibility attribute has to be added. This mask is 3 characters long and and contains either 1 for visible and  0 for invisible 
-e.g.   'visibility':'100' means the field will be visible when position 1 is selected and invisible if position 2 or 3 are selected.
-
-Adding the class sbfield ensures that the context menu is triggered
-
-Adding the shrinkable class to indicate the field that will shrink when shoved
-
-example:
-
-```
-from shoveboxlist.forms import ShoveBox
-from shoveboxlist.widgets import  LevelSlider, Reference, TypeSwitch,Select, SbTextInput, SbNumberInput, SbSelect, SbFormulaInput, SbShrinkableTextInput
-
-...
-
-class PackageBomForm(ShoveBox):
-
-
-    # Add calculated field (using django-calculation) if applicable        
-    amount = CalcDecimalField( widget= SbFormulaInput ('quantity*unit_price') )
-    amount.widget.attrs['visibility']='100'
-    amount.widget.attrs['style']='width:10ch' 
-    amount.widget.attrs['class']='sbformulafield'
-
-
-    class Meta:
-        model = Bom
-
-        fields = ['level',	'recordtype','ref', 'article', 'description', 'unit_type','unit','quantity' ,'unit_price' ]
-
-        widgets = {
-         'level': LevelSlider(attrs={ 'class':'slider', 'oninput':'shove(this.parentNode,this)', 'min':0 , 'max':6 }) ,
-         'recordtype' : TypeSwitch(choices= Bom.RecordType.choices),
-         'ref': Reference(attrs={ 'class':'ref sbfield', 'size':'8','visibility':'110' , }),
-         'description': SbShrinkableTextInput(attrs={ 'class':'shrinkable sbfield','visibility':'111',}),
-         'article' : SbTextInput(attrs={ 'class':'sbfield','visibility':'100','size':'6',}),
-         'unit_type': SbSelect(attrs={ 'visibility':'100','class':'sbselectfield'}),
-         'unit':SbSelect(attrs={ 'class':'sbselectfield','visibility':'100',}),
-         'quantity':SbNumberInput(     attrs={  'class':'sbnumberfield','visibility':'100','step': '1','style': 'width:10ch',}),
-         'unit_price':SbNumberInput(     attrs={  'class':'sbnumberfield','visibility':'100','step': '1','style': 'width:10ch'}),
-          }
+```bash
+python -m pytest tests/          # the Django-free core
+cd demo && python manage.py test kitchen
 ```
 
+## Using it in your project
 
-## 5. Defining an Edit form:
+**1. Install** (from this branch for now) and add `"shoveboxlist"` to `INSTALLED_APPS`.
 
-Define an edit form that pops up when double clicking in the formset
+**2. Model**: subclass `ShoveboxItem`. It adds `position`, `level`, `recordtype`,
+`collapsed` and `version`. Add a ForeignKey to the object that owns the list.
 
+```python
+from shoveboxlist.models import ShoveboxItem
 
+class QuoteLine(ShoveboxItem):
+    class RecordType(models.TextChoices):
+        N = "N", "Price item"
+        T = "T", "Title"
+        C = "C", "Comment"
 
-       PackageBomFormSet = inlineformset_factory(Package, Bom, form= PackageBomForm ,  formset=ShoveboxInlineFormSet,    extra=0, can_delete=True )
+    quote = models.ForeignKey(Quote, on_delete=models.CASCADE, related_name="lines")
+    recordtype = models.CharField(max_length=1, choices=RecordType.choices, default="N")
+    description = models.CharField(max_length=120, blank=True)
+    quantity = models.DecimalField(max_digits=9, decimal_places=2, default=0)
+    unit_price = models.DecimalField(max_digits=9, decimal_places=2, default=0)
 
-## 6. Creating the update view
+    @property
+    def amount(self):
+        return self.quantity * self.unit_price
+```
 
-Create an generic update view the usual way.
-Define a Formset with the help of the django inlineformset_factory and the shoveboxlist.forms.ShoveboxInlineFormSet:
+**3. Configure the list** in one class:
 
-e.g.
-    PackageBomFormSet = inlineformset_factory(Package, Bom, form= PackageBomForm ,  formset=ShoveboxInlineFormSet,    extra=0, can_delete=True )
+```python
+from shoveboxlist import ShoveboxConfig, Column, Computed
 
+class QuoteLines(ShoveboxConfig):
+    model = QuoteLine
+    parent_field = "quote"
+    max_level = 6
+    types = dict(QuoteLine.RecordType.choices)
+    columns = [
+        Column("description", shrinkable=True),               # visible for every type
+        Column("quantity", width="8ch", visible_for="N"),
+        Column("unit_price", width="10ch", visible_for="N"),
+        Computed("amount", width="11ch", visible_for="N",
+                 subtotal=True, total=True),                  # branch sums on titles + footer total
+    ]
+```
 
+`visible_for` replaces the `'110'` visibility masks of version 1. The shrinkable column also
+takes over the hidden columns next to it, so a title or comment gets all the free room.
+
+**4. URLs and template**
+
+```python
+# urls.py
+path("quote/<int:parent_pk>/lines/", include(QuoteLines.urls())),
+```
+
+```django
+{% load shoveboxlist %}
+<head>{% shoveboxlist_media %}</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  {% shoveboxlist "quotelines" quote %}
+</body>
+```
+
+`{% shoveboxlist_media %}` loads htmx 2 and the idiomorph extension from jsDelivr. In production,
+host them yourself and set `SHOVEBOXLIST_HTMX_URL` and `SHOVEBOXLIST_MORPH_URL`.
+
+## Rules and options
+
+- **Levels**: a record is at most one level deeper than the record above it, and never deeper
+  than `max_level`. Invalid stored levels are corrected when the list is shown.
+- **Numbering**: `1`, `1.1`, `1.1.2`, … computed from order and level, never stored. Replace it
+  with your own function `numbering(path, item) -> str`, where `path` is a tuple like `(1, 2, 3)`:
+
+  ```python
+  class QuoteLines(ShoveboxConfig):
+      numbering = staticmethod(lambda path, item: "-".join(f"{n:02}" for n in path))
+  ```
+- **Permissions**: override `has_permission(request, parent)` and/or `get_queryset(request, parent)`.
+- **Looks**: everything is CSS custom properties on `.sbl` (`--sbl-indent`, `--sbl-T`,
+  `--sbl-C`, `--sbl-selected`, …). Templates `shoveboxlist/widget.html` and `row.html` can be
+  overridden.
+
+## Design
+
+See the design proposal (Dutch) for the full plan: autosave per field with undo, structural
+changes re-rendered server-side and swapped in with idiomorph, a version number per record to
+detect concurrent edits, and the WAI-ARIA `treegrid` role with `aria-level` for accessibility.
+
+## History
+
+The shoveboxlist was published by Mark Libbrecht in the April 2001 edition of FoxTalk Magazine,
+*"You Can Push it Around in Your... ShoveBoxList"*, first implemented in Visual FoxPro.

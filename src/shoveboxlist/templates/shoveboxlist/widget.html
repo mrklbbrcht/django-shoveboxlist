@@ -1,0 +1,23 @@
+<div class="sbl" id="{{ dom_id }}" role="treegrid" aria-label="{{ label }}" aria-readonly="true"
+     data-sbl hx-ext="morph"
+     style="--sbl-cols: {{ grid }}; --sbl-indent: {{ indent }};">
+  <div class="sbl-head" role="row">
+    <div class="sbl-grip" role="columnheader"><span class="sbl-sr">Level</span></div>
+    <div class="sbl-num" role="columnheader">{{ number_label }}</div>
+    {% for column in columns %}<div class="sbl-cell {{ column.css }}" role="columnheader">{{ column.label }}</div>
+    {% endfor %}
+  </div>
+  <div class="sbl-body" role="rowgroup">
+    {% for row in rows %}{% include "shoveboxlist/row.html" %}
+    {% empty %}<div class="sbl-empty">No records yet.</div>
+    {% endfor %}
+  </div>
+  {% if has_totals %}
+  <div class="sbl-foot" role="row">
+    <div class="sbl-grip" role="gridcell"></div>
+    <div class="sbl-num" role="gridcell"></div>
+    {% for cell in footer %}<div class="sbl-cell {{ cell.css }}" role="gridcell">{{ cell.text }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>

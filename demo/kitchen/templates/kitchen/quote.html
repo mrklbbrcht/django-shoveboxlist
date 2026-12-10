@@ -1,0 +1,29 @@
+{% load shoveboxlist %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ quote }} · shoveboxlist demo</title>
+  {% shoveboxlist_media %}
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #222; }
+    header { display: flex; gap: 1rem; align-items: baseline; margin-bottom: 1rem; }
+    h1 { font-size: 1.3rem; margin: 0; }
+    .hint { color: #666; font-size: .9rem; }
+    /* Drag the lower-right corner: the description column shrinks, nothing scrolls sideways. */
+    .resizable { resize: horizontal; overflow: hidden; width: min(70rem, 100%); min-width: 34rem; max-width: 100%; }
+    .resizable .sbl { --sbl-max-height: 75vh; }
+  </style>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <header>
+    <h1>{{ quote }}</h1>
+    {% for q in quotes %}{% if q != quote %}<a href="{{ q.get_absolute_url }}">{{ q }}</a>{% endif %}{% endfor %}
+    <a href="{% url 'admin:kitchen_quote_change' quote.pk %}">edit in admin</a>
+  </header>
+  <p class="hint">Phase 1 (read-only). Drag the lower-right corner to narrow the list. Ctrl/⌘+click selects records.</p>
+  <div class="resizable">
+    {% shoveboxlist "quotelines" quote %}
+  </div>
+</body>
+</html>

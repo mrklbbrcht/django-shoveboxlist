@@ -74,3 +74,9 @@ media/sendgrid.env
 xlsx/
 
 own_docs/
+# v2
+*.egg-info/
+build/
+dist/
+.venv/
+demo/db.sqlite3

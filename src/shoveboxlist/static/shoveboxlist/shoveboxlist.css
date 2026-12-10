@@ -1,0 +1,101 @@
+/* django-shoveboxlist 2 — layout and looks. No JavaScript needed for any of it. */
+
+.sbl {
+  --sbl-indent: 1.5rem;
+  --sbl-row-h: 1.85rem;
+  --sbl-gap: 2px;
+  --sbl-border: #b9b9b9;
+  --sbl-head: #f5f5f4;
+  --sbl-N: #ebebeb;          /* price item  (grey,  as in 2001) */
+  --sbl-T: #cbebc2;          /* title       (green) */
+  --sbl-C: #efe1cf;          /* comment     */
+  --sbl-C-text: #9b2c1f;
+  --sbl-selected: #cce8ff;   /* selected    (blue)  */
+  --sbl-grip: #8d8d8d;
+
+  font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #1d1d1d;
+  border: 1px solid var(--sbl-border);
+  border-radius: 6px;
+  background: #fff;
+  overflow: hidden auto;       /* vertical scrolling only, never horizontal */
+  max-height: var(--sbl-max-height, none);
+}
+
+/* Every row is its own grid. The first track is the indentation; the shrinkable
+   column (minmax(0, 1fr)) absorbs it, so all columns right of it stay aligned. */
+.sbl-head,
+.sbl-row,
+.sbl-foot {
+  display: grid;
+  grid-template-columns: calc(var(--level, 0) * var(--sbl-indent)) var(--sbl-cols);
+  align-items: center;
+  min-height: var(--sbl-row-h);
+}
+
+.sbl-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--sbl-head);
+  border-bottom: 1px solid var(--sbl-border);
+  font-weight: 600;
+  font-size: 0.85em;
+  color: #555;
+}
+
+.sbl-body {
+  display: grid;
+  gap: var(--sbl-gap);
+  padding: var(--sbl-gap);
+}
+
+.sbl-row {
+  background: var(--sbl-N);
+  border-radius: 3px;
+}
+.sbl-row[data-type="T"] { background: var(--sbl-T); font-weight: 600; }
+.sbl-row[data-type="C"] { background: var(--sbl-C); color: var(--sbl-C-text); font-style: italic; }
+.sbl-row.is-selected { background: var(--sbl-selected); outline: 2px solid #3d8bd9; outline-offset: -2px; }
+
+.sbl-foot {
+  position: sticky;
+  bottom: 0;
+  background: var(--sbl-head);
+  border-top: 1px solid var(--sbl-border);
+  font-weight: 700;
+}
+
+.sbl-grip { grid-column-start: 2; justify-self: center; }
+.sbl-row .sbl-grip {
+  width: 0.7rem;
+  height: 1.15rem;
+  border-radius: 2px;
+  background: var(--sbl-grip);
+  cursor: grab;
+}
+
+.sbl-num,
+.sbl-cell {
+  min-width: 0;
+  padding: 0 0.45rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;   /* the shrinkable field: full text in its title tooltip */
+}
+.sbl-num { font-variant-numeric: tabular-nums; color: #444; }
+.sbl-twisty { display: inline-block; width: 1em; color: #666; }
+
+.is-end { text-align: right; font-variant-numeric: tabular-nums; }
+.is-subtotal { font-weight: 700; }
+.sbl-cell.is-hidden { visibility: hidden; }
+
+.sbl-empty { padding: 1rem; color: #777; }
+
+.sbl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

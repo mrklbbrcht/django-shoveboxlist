@@ -1,5 +1,0 @@
-include LICENSE
-include README.md
-recursive-include shoveboxlist/static *
-recursive-include shoveboxlist/templates *
-
