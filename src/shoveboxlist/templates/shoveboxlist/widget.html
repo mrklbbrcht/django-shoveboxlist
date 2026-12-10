@@ -1,7 +1,7 @@
 <div class="sbl{% if editing %} is-editing{% endif %}" id="{{ dom_id }}" role="treegrid"
      aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
      data-sbl data-url="{{ urls.list }}" data-max-level="{{ max_level }}"
-     hx-ext="morph" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+     hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
      style="--sbl-cols: {{ grid }}; --sbl-indent: {{ indent }}; --sbl-max-level: {{ max_level }};">
   <div class="sbl-head" role="row">
     <div class="sbl-grip" role="columnheader"><span class="sbl-sr">Level</span></div>

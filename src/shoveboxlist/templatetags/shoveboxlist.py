@@ -9,7 +9,6 @@ from ..config import ShoveboxConfig, get_config
 register = template.Library()
 
 HTMX_URL = "https://cdn.jsdelivr.net/npm/htmx.org@2/dist/htmx.min.js"
-MORPH_URL = "https://cdn.jsdelivr.net/npm/idiomorph@0.7/dist/idiomorph-ext.min.js"
 
 
 @register.simple_tag(takes_context=True)
@@ -30,12 +29,11 @@ def shoveboxlist(context, config, parent):
 
 @register.simple_tag
 def shoveboxlist_media():
-    """CSS and scripts. Set SHOVEBOXLIST_HTMX_URL / SHOVEBOXLIST_MORPH_URL to
-    self-hosted copies (recommended in production) or to "" to load them yourself."""
+    """CSS and scripts. Set SHOVEBOXLIST_HTMX_URL to a self-hosted copy of htmx 2
+    (recommended in production), or to "" when the page already loads htmx."""
     css = format_html('<link rel="stylesheet" href="{}">', static("shoveboxlist/shoveboxlist.css"))
     scripts = [
         getattr(settings, "SHOVEBOXLIST_HTMX_URL", HTMX_URL),
-        getattr(settings, "SHOVEBOXLIST_MORPH_URL", MORPH_URL),
         static("shoveboxlist/shoveboxlist.js"),
     ]
     js = format_html_join("\n", '<script src="{}" defer></script>', ((s,) for s in scripts if s))

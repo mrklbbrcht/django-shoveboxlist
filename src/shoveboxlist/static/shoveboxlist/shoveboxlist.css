@@ -36,7 +36,7 @@
 .sbl-head {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 3;            /* above the grips (z-index 1) while scrolling */
   background: var(--sbl-head);
   border-bottom: 1px solid var(--sbl-border);
   font-weight: 600;
@@ -55,6 +55,7 @@
   background: var(--sbl-N);
   border-radius: 3px;
 }
+.sbl-row:focus { outline: none; }
 .sbl-row:focus-within { box-shadow: inset 3px 0 0 #3d8bd9; }
 .sbl-row[data-type="T"] { background: var(--sbl-T); font-weight: 600; }
 .sbl-row[data-type="C"] { background: var(--sbl-C); color: var(--sbl-C-text); font-style: italic; }
@@ -63,6 +64,7 @@
 .sbl-foot {
   position: sticky;
   bottom: 0;
+  z-index: 3;
   background: var(--sbl-head);
   border-top: 1px solid var(--sbl-border);
   font-weight: 700;
@@ -118,7 +120,7 @@ button.sbl-type { cursor: pointer; }
 .sbl-shove {
   position: absolute;
   inset: 0 auto 0 0;
-  z-index: 2;
+  z-index: 1;
   width: calc(var(--sbl-max-level) * var(--sbl-indent) + 1.25rem);
   height: 100%;
   margin: 0;

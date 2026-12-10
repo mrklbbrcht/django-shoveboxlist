@@ -1,4 +1,4 @@
-<div class="sbl-row" role="row" id="{{ row.dom_id }}" data-pk="{{ row.pk }}" data-level="{{ row.level }}"
+<div class="sbl-row" role="row" tabindex="-1" id="{{ row.dom_id }}" data-pk="{{ row.pk }}" data-level="{{ row.level }}"
      data-type="{{ row.recordtype }}" aria-level="{{ row.aria_level }}"
      {% if row.has_children %}aria-expanded="{{ row.collapsed|yesno:'false,true' }}"{% endif %}
      style="--level: {{ row.level }};">
@@ -10,14 +10,14 @@
          aria-label="Level of {{ row.number }}" title="Shove: drag, or Alt+←/→ (Shift: without children)"
          hx-post="{{ urls.base }}{{ row.pk }}/level/" hx-trigger="change"
          hx-include="#{{ row.dom_id }}-v, #{{ row.dom_id }}-only"
-         hx-target="#{{ dom_id }}" hx-swap="morph">
+         hx-target="#{{ dom_id }}" hx-swap="outerHTML">
   {% endif %}
   <div class="sbl-grip" role="gridcell"></div>
   <div class="sbl-typecell" role="gridcell">
     {% if editing %}<button type="button" class="sbl-type" id="{{ row.dom_id }}-type"
       title="{{ row.type_label }} (click or Alt+T to change)"
       hx-post="{{ urls.base }}{{ row.pk }}/type/" hx-vals='{"type": "{{ row.next_type|escapejs }}"}'
-      hx-include="#{{ row.dom_id }}-v" hx-target="#{{ dom_id }}" hx-swap="morph">{{ row.recordtype }}</button>
+      hx-include="#{{ row.dom_id }}-v" hx-target="#{{ dom_id }}" hx-swap="outerHTML">{{ row.recordtype }}</button>
     {% else %}<span class="sbl-type" title="{{ row.type_label }}">{{ row.recordtype }}</span>{% endif %}
   </div>
   <div class="sbl-num" role="gridcell">{% if row.has_children %}<span class="sbl-twisty" aria-hidden="true">{{ row.collapsed|yesno:"▸,▾" }}</span>{% endif %}{{ row.number }}</div>

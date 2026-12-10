@@ -158,7 +158,7 @@ class EditView(ShoveboxView):
         dom_id = f"sbl-{self.config.name}-{self.parent.pk}"
         return self.widget(headers={
             "HX-Retarget": f"#{dom_id}",
-            "HX-Reswap": "morph",
+            "HX-Reswap": "outerHTML",
             "HX-Trigger": json.dumps({"sbl:closeDialog": {}}),
         })
 

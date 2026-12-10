@@ -119,8 +119,10 @@ If you include them inside an app namespace (`app_name = "kitchen"`), tell the c
 </body>
 ```
 
-`{% shoveboxlist_media %}` loads htmx 2 and the idiomorph extension from jsDelivr. In production,
-host them yourself and set `SHOVEBOXLIST_HTMX_URL` and `SHOVEBOXLIST_MORPH_URL`.
+`{% shoveboxlist_media %}` loads htmx 2 from jsDelivr. In production, host it yourself and set
+`SHOVEBOXLIST_HTMX_URL` (or set it to `""` when your page already loads htmx). No htmx
+extensions are needed: structural changes replace the list (`outerHTML`) and the script puts
+focus and scroll position back.
 
 ## Rules and options
 
@@ -149,7 +151,7 @@ host them yourself and set `SHOVEBOXLIST_HTMX_URL` and `SHOVEBOXLIST_MORPH_URL`.
 ## Design
 
 See the design proposal (Dutch) for the full plan: autosave per field with undo, structural
-changes re-rendered server-side and swapped in with idiomorph, a version number per record to
+changes re-rendered server-side and swapped in as a whole, a version number per record to
 detect concurrent edits, and the WAI-ARIA `treegrid` role with `aria-level` for accessibility.
 
 ## History

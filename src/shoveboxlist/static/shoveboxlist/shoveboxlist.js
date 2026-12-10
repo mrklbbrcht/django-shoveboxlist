@@ -113,6 +113,16 @@
   }
 
   // ---------------------------------------------------------------- keyboard
+  // The record the user is working in: the focused one, else the one clicked last.
+  let currentRow = null;
+  document.addEventListener("pointerdown", (event) => {
+    const row = event.target.closest?.(ROW);
+    if (row) currentRow = row.id;
+  }, true);
+  const rowFor = (event) =>
+    event.target.closest?.(ROW) ||
+    (currentRow && !event.target.closest?.("input, select, textarea, dialog") ? document.getElementById(currentRow) : null);
+
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !document.querySelector("dialog.sbl-dialog[open]")) {
       for (const list of document.querySelectorAll(LIST)) {
@@ -121,7 +131,7 @@
       }
       return;
     }
-    const row = event.target.closest?.(ROW);
+    const row = rowFor(event);
     if (!row) return;
 
     if (event.target.matches(".sbl-shove") && event.key.startsWith("Arrow")) {
@@ -143,9 +153,14 @@
 
   // Keep focus in the same record (and column) after the list is re-rendered.
   let focusAfterSwap = null;
-  document.addEventListener("htmx:beforeRequest", (event) => {
+  const scrollAfterSwap = new Map(); // list id -> scrollTop
+  document.addEventListener("htmx:beforeRequest", () => {
     const active = document.activeElement;
     focusAfterSwap = active && active.id && active.closest(LIST) ? active.id : null;
+  });
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    const target = event.detail.target;
+    if (target?.matches?.(LIST)) scrollAfterSwap.set(target.id, target.scrollTop);
   });
 
   // ---------------------------------------------------------------- popup editor
@@ -157,7 +172,6 @@
       dialog.id = id;
       dialog.className = "sbl-dialog";
       dialog.dataset.list = list.id;
-      dialog.setAttribute("hx-ext", "morph");
       dialog.setAttribute("hx-headers", list.getAttribute("hx-headers") || "{}");
       dialog.innerHTML = '<div class="sbl-dialog-body"></div>';
       document.body.append(dialog);
@@ -183,7 +197,8 @@
 
   document.addEventListener("dblclick", (event) => {
     const row = event.target.closest(ROW);
-    if (!row || event.target.closest("input, select, textarea, button")) return;
+    if (!row || event.target.closest(".sbl-shove, .sbl-type")) return;
+    window.getSelection?.()?.removeAllRanges();
     openEditor(row);
   });
 
@@ -192,8 +207,13 @@
   });
 
   // ---------------------------------------------------------------- after swaps
-  document.addEventListener("htmx:afterSettle", (event) => {
+  document.addEventListener("htmx:afterSettle", () => {
     document.querySelectorAll(LIST).forEach(applySelection);
+    for (const [id, top] of scrollAfterSwap) {
+      const list = document.getElementById(id);
+      if (list) list.scrollTop = top;
+    }
+    scrollAfterSwap.clear();
     if (focusAfterSwap) {
       const element = document.getElementById(focusAfterSwap);
       if (element && element !== document.activeElement) element.focus();
@@ -220,7 +240,7 @@
   }
 
   function reload(list) {
-    if (list && window.htmx) htmx.ajax("GET", list.dataset.url, { target: `#${list.id}`, swap: "morph" });
+    if (list && window.htmx) htmx.ajax("GET", list.dataset.url, { target: `#${list.id}`, swap: "outerHTML" });
   }
 
   function toast(message) {
