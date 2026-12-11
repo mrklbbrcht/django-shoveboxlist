@@ -35,7 +35,7 @@ class QuoteLine(ShoveboxItem):
     quote = models.ForeignKey(Quote, on_delete=models.CASCADE, related_name="lines")
     recordtype = models.CharField(max_length=1, choices=RecordType.choices, default=RecordType.N)
     article = models.CharField(max_length=20, blank=True, default="")
-    description = models.CharField(_("price item"), max_length=120, blank=True, default="")
+    description = models.TextField(_("price item"), blank=True, default="")
     unit_type = models.CharField(max_length=2, choices=UnitType.choices, default=UnitType.FQ)
     unit = models.IntegerField(choices=Unit.choices, default=Unit.PC)
     quantity = models.DecimalField(max_digits=9, decimal_places=2, default=0)

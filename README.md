@@ -156,7 +156,8 @@ focus and scroll position back.
   narrower (CSS container queries), so the list fits a smartphone; on narrow lists the steps
   and the number column also get smaller.
 - **Popup editor**: by default the record type and the editable columns, with a resizable
-  text area for the shrinkable column and long texts. `edit_form` is any ModelForm. For django-crispy-forms set
+  text area for the shrinkable column and long texts. In the list, a `TextField` column is a
+  text area one line high that grows while you edit it, so line breaks are kept. `edit_form` is any ModelForm. For django-crispy-forms set
   `dialog_template = "shoveboxlist/dialog_crispy.html"` and give the form a `FormHelper` with
   `form_tag = False` (or none: then `|crispy` is used); or point `dialog_template` at your own.
 - **Editing**: every editable column is saved on its own (`modelform_factory` with that one field,
@@ -219,7 +220,7 @@ SHOVEBOXLIST_THEME = "bootstrap"
 ```
 
 Which theme a list shows: the user's setting, else `SHOVEBOXLIST_THEME` (`"bootstrap"`, or empty
-for the built-in look, which also has a dark mode following the system). Your own theme: put
+for the built-in look: light, with a dark mode the user can choose in the settings). Your own theme: put
 `themes/<name>.css` in a `static/shoveboxlist/` folder of your project, scope its rules with
 `[data-sbl-theme="<name>"]` (see `themes/bootstrap.css`; there, titles take the theme's
 accent colour `--bs-primary`, changeable with `--sbl-title-accent`) and list it in `SHOVEBOXLIST_THEMES`

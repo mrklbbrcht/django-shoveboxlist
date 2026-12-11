@@ -73,7 +73,7 @@
 .sbl.head-small { --sbl-head-size: 0.85em; }
 .sbl.head-large { --sbl-head-size: 1.15em; }
 
-/* ---- dark mode of the built-in theme: as the system, or the user's setting ---- */
+/* ---- dark mode of the built-in theme: only when the user chooses it (default: light) ---- */
 :is(.sbl, .sbl-menu, .sbl-dialog, .sbl-toast)[data-sbl-mode="dark"]:not([data-sbl-theme]) {
   --sbl-bg: #1e2023; --sbl-fg: #e4e4e4; --sbl-muted: #a0a4a8; --sbl-border: #45494e;
   --sbl-head-bg: #26292d; --sbl-head-fg: #b8bcc0;
@@ -84,19 +84,6 @@
   --sbl-menu-bg: #2a2d31; --sbl-menu-hover: #34495e; --sbl-toast-bg: #e4e4e4; --sbl-toast-fg: #111;
   color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
-  :is(.sbl, .sbl-menu, .sbl-dialog, .sbl-toast):not([data-sbl-mode]):not([data-sbl-theme]) {
-    --sbl-bg: #1e2023; --sbl-fg: #e4e4e4; --sbl-muted: #a0a4a8; --sbl-border: #45494e;
-    --sbl-head-bg: #26292d; --sbl-head-fg: #b8bcc0;
-    --sbl-row-N: #2d3035; --sbl-row-T: #2f4535; --sbl-row-C: #3b3127; --sbl-fg-C: #f0a497;
-    --sbl-type-N: #6b7179; --sbl-type-shadow: rgba(0, 0, 0, 0.45); --sbl-type-T: #4f9a63; --sbl-type-C: #c4594b;
-    --sbl-accent: #5aa2ea; --sbl-selected: #1f3b5c; --sbl-danger: #f08078; --sbl-danger-bg: #3d1f1d;
-    --sbl-grip-1: #6c7076; --sbl-grip-2: #555a60; --sbl-grip-3: #44484d; --sbl-grip-4: #2b2e32; --sbl-grip-edge: #1a1c1f;
-    --sbl-menu-bg: #2a2d31; --sbl-menu-hover: #34495e; --sbl-toast-bg: #e4e4e4; --sbl-toast-fg: #111;
-    color-scheme: dark;
-  }
-}
-
 /* ---- density (user setting): compact, or touch for tablets and smartphones ---- */
 .sbl.is-compact { --sbl-row-h: 1.55rem; --sbl-indent: calc(var(--sbl-indent-base, 1.5rem) * 0.8); --sbl-font-size: 13px; --sbl-type-w: 1.5rem; --sbl-type-size: 1.1rem; }
 .sbl.is-touch { --sbl-row-h: 2.75rem; --sbl-indent: calc(var(--sbl-indent-base, 1.5rem) * 1.4); --sbl-font-size: 16px; --sbl-type-w: 2.6rem; --sbl-type-size: 2rem; --sbl-gap: 3px; }
@@ -287,6 +274,24 @@ button.sbl-type:active {
 }
 .sbl-input:hover { border-color: color-mix(in srgb, currentColor 20%, transparent); }
 .sbl-input:focus { outline: none; border-color: var(--sbl-accent); background: var(--sbl-bg); }
+textarea.sbl-input {
+  display: block;
+  height: calc(1.2em + 0.3rem + 2px);    /* one line, like the other fields */
+  resize: none;
+  overflow: hidden;
+  white-space: pre;                       /* first line only while not editing */
+  line-height: 1.2;
+}
+textarea.sbl-input:focus {
+  position: relative;
+  z-index: 2;
+  height: auto;
+  min-height: calc(1.2em + 0.3rem + 2px);
+  field-sizing: content;                  /* grows with the text while editing (where supported) */
+  white-space: pre-wrap;
+  overflow: auto;
+  box-shadow: var(--sbl-shadow);
+}
 select.sbl-input { appearance: none; -webkit-appearance: none; cursor: pointer; }
 select.sbl-input option { background: var(--sbl-bg); color: var(--sbl-fg); }
 input.sbl-input[type="number"] { -moz-appearance: textfield; }

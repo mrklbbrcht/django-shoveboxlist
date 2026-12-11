@@ -101,6 +101,8 @@ class Column:
             self.input_kind = "select"
         elif numeric:
             self.input_kind = "number"
+        elif isinstance(self.field, models.TextField):
+            self.input_kind = "textarea"   # keeps line breaks; one line high until focused
         if not self.field.editable:
             self.editable = False
 

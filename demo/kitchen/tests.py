@@ -319,16 +319,16 @@ class Phase4Tests(TestCase):
 
     def test_toggle_hides_and_shows_the_branch(self):
         response = self.client.post(self.url("toggle", pk=self.pk("Materials")))
-        self.assertNotContains(response, 'value="Base"')
+        self.assertNotContains(response, '>Base</textarea>')
         self.assertContains(response, 'aria-expanded="false"')
         response = self.client.post(self.url("toggle", pk=self.pk("Materials")))
-        self.assertContains(response, 'value="Base"')
+        self.assertContains(response, '>Base</textarea>')
 
     def test_toggle_all(self):
         response = self.client.post(self.url("toggle_all"), {"collapsed": "1"})
-        self.assertNotContains(response, 'value="Assembly"')
+        self.assertNotContains(response, '>Assembly</textarea>')
         response = self.client.post(self.url("toggle_all"), {"collapsed": "0"})
-        self.assertContains(response, 'value="Assembly"')
+        self.assertContains(response, '>Assembly</textarea>')
 
     def test_insert_after_collapsed_record_goes_behind_its_branch(self):
         self.client.post(self.url("toggle", pk=self.pk("Materials")), {"collapsed": "1"})

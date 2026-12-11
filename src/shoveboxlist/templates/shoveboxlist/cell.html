@@ -6,6 +6,10 @@
           hx-include="#{{ row.dom_id }}-v" hx-swap="none">
     {% for value, text, selected in cell.options %}<option value="{{ value }}"{% if selected %} selected{% endif %}>{{ text }}</option>{% endfor %}
   </select>
+  {% elif cell.column.input_kind == "textarea" %}
+  <textarea class="sbl-input sbl-textarea" id="{{ cell.dom_id }}-in" name="{{ name }}" rows="1" aria-label="{{ cell.column.label }}"
+            hx-post="{{ urls.base }}{{ row.pk }}/field/{{ name }}/" hx-trigger="change"
+            hx-include="#{{ row.dom_id }}-v" hx-swap="none">{{ cell.value }}</textarea>
   {% else %}
   <input class="sbl-input" id="{{ cell.dom_id }}-in" name="{{ name }}" aria-label="{{ cell.column.label }}"
          {% if cell.column.input_kind == "number" %}type="number" step="{{ cell.column.step }}" inputmode="decimal"{% else %}type="text"{% if cell.column.maxlength %} maxlength="{{ cell.column.maxlength }}"{% endif %}{% endif %}
