@@ -233,7 +233,8 @@ class ShoveboxConfig:
     numbering: Callable = staticmethod(dotted)   # f(path, item) -> str
     edit_form: type[forms.ModelForm] | None = None  # popup form; default: the editable columns
     template_name = "shoveboxlist/widget.html"
-    dialog_template = "shoveboxlist/dialog.html"   # popup editor; "shoveboxlist/dialog_crispy.html" uses crispy-forms
+    dialog_template = "shoveboxlist/dialog.html"
+    print_template = "shoveboxlist/print.html"     # what "Print…" shows: a stub, see README   # popup editor; "shoveboxlist/dialog_crispy.html" uses crispy-forms
 
     _bound = False
 
@@ -279,6 +280,8 @@ class ShoveboxConfig:
             path("redo/", views.RedoView.as_view(config=cls), name="redo"),
             path("export/", views.ExportView.as_view(config=cls), name="export"),
             path("settings/", views.SettingsView.as_view(config=cls), name="settings"),
+            path("settings/width/", views.WidthView.as_view(config=cls), name="settings_width"),
+            path("print/", views.PrintView.as_view(config=cls), name="print"),
         ]
         return patterns, cls.name
 
@@ -636,10 +639,18 @@ class ShoveboxConfig:
         Override to decide per request (e.g. by the theme of the surrounding page)."""
         return getattr(settings, "SHOVEBOXLIST_THEME", "")
 
+    # Settings a user starts with, until they save their own, e.g. {"width": "custom",
+    # "custom_width": "1100", "density": "compact"} (keys: see prefs.FIELDS).
+    default_preferences: dict = {}
+
+    @classmethod
+    def stored_preferences(cls, request) -> dict:
+        return prefs.load(request, cls.name, cls.default_preferences)
+
     @classmethod
     def preferences(cls, request) -> dict:
         """The user's settings (see prefs.py), with the environment's defaults filled in."""
-        p = prefs.load(request, cls.name)
+        p = cls.stored_preferences(request)
         theme = p["theme"] or cls.environment_theme(request)
         p["theme"] = "" if theme == "builtin" else theme
         return p

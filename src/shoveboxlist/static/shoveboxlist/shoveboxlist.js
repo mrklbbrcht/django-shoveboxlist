@@ -425,6 +425,7 @@
     expand: (list, row) => row?.matches("[aria-expanded=false]") && post(list, `${row.dataset.pk}/toggle/`, { collapsed: "0" }),
     export: (list) => { window.location.href = `${list.dataset.url}export/`; },
     settings: (list) => openDialog(list, "settings/"),
+    print: (list) => openDialog(list, "print/"),
     "move-up": (list, row) => moveStep(list, row, -1),
     "move-down": (list, row) => moveStep(list, row, +1),
   };
@@ -714,6 +715,43 @@
   document.addEventListener("DOMContentLoaded", fitAll);
   document.addEventListener("htmx:afterSettle", fitAll);
   window.addEventListener("resize", fitAll);
+
+  // ================================================================ adjustable width
+  // Setting "adjustable": the user drags the lower-right corner; the width is saved
+  // (per user) once the dragging stops. Width changes caused by the window are ignored.
+  let windowWidth = window.innerWidth;
+  const widthTimers = new Map();
+  const widthWatch = new ResizeObserver((entries) => {
+    for (const { target: list } of entries) {
+      if (!list.classList.contains("is-adjustable") || !list.isConnected) continue;
+      if (window.innerWidth !== windowWidth) continue;          // the window, not the user
+      const width = Math.round(list.getBoundingClientRect().width);
+      if (Math.abs(width - Number(list.dataset.savedWidth || width)) < 3) continue;
+      clearTimeout(widthTimers.get(list.id));
+      widthTimers.set(list.id, setTimeout(() => {
+        list.dataset.savedWidth = width;
+        if (window.htmx) {
+          htmx.ajax("POST", `${list.dataset.url}settings/width/`, {
+            source: list, target: `#${list.id}`, swap: "none", values: { width },
+          });
+        }
+      }, 500));
+    }
+  });
+  function watchWidths() {
+    document.querySelectorAll(`${LIST}.is-adjustable`).forEach((list) => {
+      if (list.dataset.savedWidth === undefined) {
+        list.dataset.savedWidth = Math.round(list.getBoundingClientRect().width);
+        widthWatch.observe(list);
+      }
+    });
+  }
+  document.addEventListener("DOMContentLoaded", watchWidths);
+  document.addEventListener("htmx:afterSettle", watchWidths);
+  window.addEventListener("resize", () => {
+    clearTimeout(widthTimers.get("window"));
+    widthTimers.set("window", setTimeout(() => { windowWidth = window.innerWidth; }, 300));
+  });
 
   // ================================================================ tooltips
   // The browser's own title tooltips are small and ignore the page zoom. Titles in

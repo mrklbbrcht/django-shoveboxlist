@@ -1,0 +1,9 @@
+{% load i18n %}{# The "Print…" popup: a stub. Replace it with ShoveboxConfig.print_template. #}
+<div class="sbl-form sbl-print">
+  <h2 class="sbl-form-title">{{ title }}</h2>
+  <p>{% blocktranslate %}Printing is not built in yet. You can add a print function here: see the section “Printing” in the README of django-shoveboxlist.{% endblocktranslate %}</p>
+  <p><a href="https://github.com/mrklbbrcht/django-shoveboxlist#printing" target="_blank" rel="noopener">README → Printing</a></p>
+  <div class="sbl-form-buttons">
+    <button type="button" class="sbl-primary" data-sbl-close>{% translate "Close" %}</button>
+  </div>
+</div>

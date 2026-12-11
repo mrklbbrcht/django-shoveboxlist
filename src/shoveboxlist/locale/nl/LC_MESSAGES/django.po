@@ -83,6 +83,9 @@ msgstr "Bewerken…"
 msgid "Export to Excel"
 msgstr "Exporteren naar Excel"
 
+msgid "Print…"
+msgstr "Afdrukken…"
+
 msgid "Settings…"
 msgstr "Instellingen…"
 
@@ -92,6 +95,12 @@ msgstr "Verwijderen"
 msgctxt "key"
 msgid "Del"
 msgstr "Del"
+
+msgid "Close"
+msgstr "Sluiten"
+
+msgid "Printing is not built in yet. You can add a print function here: see the section “Printing” in the README of django-shoveboxlist."
+msgstr "Afdrukken is nog niet ingebouwd. U kan hier een afdrukfunctie implementeren: zie de sectie “Printing” in de README van django-shoveboxlist."
 
 msgid "Shove: drag, or Alt+←/→ (Shift: without what is under it)"
 msgstr "Shoven: slepen, of Alt+←/→ (Shift: zonder wat eronder hangt)"
@@ -224,6 +233,12 @@ msgstr "Ongedaan gemaakt"
 msgid "Settings"
 msgstr "Instellingen"
 
+msgid "The width must be a number."
+msgstr "De breedte moet een getal zijn."
+
+msgid "Print"
+msgstr "Afdrukken"
+
 msgid "Nothing to undo."
 msgstr "Er is niets om ongedaan te maken."
 
@@ -262,6 +277,9 @@ msgstr "Zoals de pagina"
 
 msgid "Full width of the window"
 msgstr "Volledige breedte van het venster"
+
+msgid "Adjustable: drag the lower-right corner"
+msgstr "Aanpasbaar: sleep de hoek rechtsonder"
 
 msgid "Keep the height of the records"
 msgstr "Hoogte van de records behouden"

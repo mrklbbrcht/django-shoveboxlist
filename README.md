@@ -18,6 +18,7 @@ anything that is a list of lines with a structure of titles, items and comments.
 - [Configuration](#configuration)
 - [Working with the list](#working-with-the-list)
 - [Settings, themes and languages](#settings-themes-and-languages)
+- [Printing](#printing)
 - [How it works](#how-it-works)
 - [Development](#development)
 - [History](#history)
@@ -161,6 +162,8 @@ pages already load htmx. If you include the URLs inside an app namespace, tell t
 | `indent` | `"1.5rem"` | one step of indentation |
 | `edit_form` | editable columns | ModelForm of the popup editor |
 | `dialog_template` | `shoveboxlist/dialog.html` | `shoveboxlist/dialog_crispy.html` for crispy-forms |
+| `print_template` | `shoveboxlist/print.html` | what *Print…* shows (a stub; see [Printing](#printing)) |
+| `default_preferences` | `{}` | settings a user starts with, e.g. `{"width": "custom", "custom_width": "1100"}` |
 | `url_namespace` | the class name in lower case | when the URLs are included in a namespace |
 | `name` | the class name in lower case | name in `{% shoveboxlist "<name>" … %}` |
 
@@ -212,13 +215,16 @@ Every change is saved immediately. Right-click (long-press on touch screens) for
 | Undo / redo | menu, or *Undo* in the message | Ctrl+Z / Ctrl+Y |
 | Collapse / expand | ▾ / ▸ at the number, menu | ← / → on a record |
 | Export to Excel | menu | |
+| Print | menu | |
+| Wider / narrower | drag the lower-right corner (width setting "adjustable") | |
 
 Clipboard keys and Delete act on records when a record has focus (click its number); while you
 type in a field they keep their usual meaning. Shift+right-click gives the browser's own menu.
 
 ## Settings, themes and languages
 
-**Settings per user.** *Settings…* in the menu: width (as the page, or the full window), height,
+**Settings per user.** *Settings…* in the menu: width (as the page, the full window, or
+adjustable: drag the lower-right corner, and the width is remembered), height,
 density (normal, compact, touch: about 44 px targets for fingers), size of the column titles,
 long texts (keep the height of the records, or grow while editing), language, light or dark,
 theme. Each defaults to "as the environment". Stored per logged-in user, else in the session.
@@ -235,6 +241,24 @@ included. The list follows the active language, or the user's setting. The conte
 template `shoveboxlist/menu.html`. Add a language with `django-admin makemessages -l <code>`
 in `src/shoveboxlist`.
 
+## Printing
+
+*Print…* in the menu opens a popup that, for now, only says that printing is not built in.
+That is deliberate: what a printout should look like (a quote with a letterhead, a bill of
+quantities with page totals, …) differs per project. Build it in one of these ways:
+
+- **Your own popup**: set `print_template` to a template of yours, for example with choices
+  (all records or the selection, with or without prices) and a button that opens your print
+  view. The template gets `parent` and `config`.
+- **A print view**: `shoveboxlist.export.export_rows(config, request, parent)` gives every
+  record (collapsed branches included) with its number, level, type and column values, and
+  the totals. Render those in a template with a print stylesheet and call `window.print()`,
+  or turn the HTML into a PDF (e.g. WeasyPrint).
+- **Replace the view**: subclass `shoveboxlist.views.PrintView` and put your class in the
+  URL patterns in place of `print/` (copy `ShoveboxConfig.urls()` into your subclass).
+
+The Excel export (*Export to Excel*) already gives a printable, grouped sheet.
+
 ## How it works
 
 The server is the single source of truth. Each action is a small htmx request that saves at
@@ -250,7 +274,7 @@ keys, tooltips. Undo stores a snapshot of the lists involved before each change.
 | --- | --- |
 | `GET ""` | the whole list |
 | `POST <pk>/field/<name>/`, `<pk>/level/`, `<pk>/type/`, `<pk>/toggle/` | one record |
-| `GET/POST <pk>/edit/`, `settings/` | popup editor, settings |
+| `GET/POST <pk>/edit/`, `settings/`; `POST settings/width/`; `GET print/` | popup editor, settings, dragged width, print |
 | `POST insert/`, `delete/`, `move/`, `clipboard/`, `paste/`, `toggle-all/`, `undo/`, `redo/` | structure |
 | `GET export/` | `.xlsx`, or `?format=csv` |
 

@@ -24,6 +24,7 @@ MODES = [("", _("As the environment")), ("light", _("Light")), ("dark", _("Dark"
 WIDTHS = [
     ("", _("As the page")),
     ("full", _("Full width of the window")),
+    ("custom", _("Adjustable: drag the lower-right corner")),
 ]
 TEXT_EDITING = [
     ("", _("Keep the height of the records")),
@@ -66,7 +67,8 @@ class PreferencesForm(forms.Form):
     theme = forms.ChoiceField(label=_("Theme"), choices=theme_choices, required=False)
 
 
-FIELDS = list(PreferencesForm.base_fields)
+# custom_width: the width (px) the user dragged the list to; kept apart from the form.
+FIELDS = list(PreferencesForm.base_fields) + ["custom_width"]
 
 
 def _user(request):
@@ -74,21 +76,32 @@ def _user(request):
     return user if user is not None and user.is_authenticated else None
 
 
-def load(request, name: str) -> dict:
-    data = {}
-    if request is not None:
-        if user := _user(request):
-            from .models import Preference
+def _raw(request, name: str) -> dict | None:
+    """What is stored for this user and list, or None when nothing is."""
+    if request is None:
+        return None
+    if user := _user(request):
+        from .models import Preference
 
-            row = Preference.objects.filter(user=user, list=name).first()
-            data = row.data if row else {}
-        elif hasattr(request, "session"):
-            data = request.session.get(SESSION_KEY, {}).get(name, {})
-    return {key: data.get(key, "") for key in FIELDS}
+        row = Preference.objects.filter(user=user, list=name).first()
+        return row.data if row else None
+    if hasattr(request, "session"):
+        return request.session.get(SESSION_KEY, {}).get(name)
+    return None
 
 
-def save(request, name: str, data: dict) -> None:
-    data = {key: data.get(key, "") or "" for key in FIELDS}
+def load(request, name: str, defaults: dict | None = None) -> dict:
+    """The user's settings; ``defaults`` (ShoveboxConfig.default_preferences) apply
+    until the user has saved settings of their own."""
+    stored = _raw(request, name)
+    data = stored if stored is not None else dict(defaults or {})
+    return {key: str(data.get(key, "") or "") for key in FIELDS}
+
+
+def save(request, name: str, data: dict, defaults: dict | None = None) -> None:
+    current = load(request, name, defaults)
+    current.update({key: data[key] or "" for key in data if key in FIELDS})
+    data = current
     if user := _user(request):
         from .models import Preference
 
@@ -97,3 +110,8 @@ def save(request, name: str, data: dict) -> None:
         all_prefs = dict(request.session.get(SESSION_KEY, {}))
         all_prefs[name] = data
         request.session[SESSION_KEY] = all_prefs
+
+
+def save_width(request, name: str, width: int, defaults: dict | None = None) -> None:
+    """Remember the width the user dragged the list to (and keep it adjustable)."""
+    save(request, name, {"width": "custom", "custom_width": str(int(width))}, defaults)

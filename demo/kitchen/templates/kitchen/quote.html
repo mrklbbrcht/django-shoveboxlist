@@ -13,10 +13,7 @@
     h1 { font-size: 1.3rem; margin: 0; }
     header form { display: inline-flex; gap: 0.4rem; align-items: center; margin: 0; }
     .hint { opacity: 0.7; font-size: 0.9rem; }
-    /* Drag the lower-right corner: the description column shrinks, nothing scrolls sideways. */
-    .resizable { resize: horizontal; overflow: hidden; width: min(70rem, 100%); min-width: min(20rem, 100%); max-width: 100%; }
-    .resizable .sbl { --sbl-max-height: 75vh; }
-    .resizable:has(.sbl.is-full) { resize: none; overflow: visible; width: 100%; }
+    .demo-list .sbl { --sbl-max-height: 75vh; }
   </style>
 </head>
 <body>
@@ -51,7 +48,7 @@
     language, light/dark and theme of the list ·
     drag the lower-right corner to narrow the list.
   </p>
-  <div class="resizable">
+  <div class="demo-list">
     {% shoveboxlist "quotelines" quote %}
   </div>
 </body>

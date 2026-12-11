@@ -485,3 +485,21 @@ class LayoutTests(TestCase):
         line = QuoteLine.objects.create(quote=self.quote, position=10, level=0, description="Door")
         url = reverse("kitchen:quotelines:edit", kwargs={"parent_pk": self.quote.pk, "pk": line.pk})
         self.assertContains(self.client.get(url), '<textarea name="description"')
+
+    def test_dragged_width_is_remembered(self):
+        list_url = reverse("kitchen:quotelines:list", kwargs={"parent_pk": self.quote.pk})
+        self.assertContains(self.client.get(list_url), "width: 1100px")       # the demo's default
+        url = reverse("kitchen:quotelines:settings_width", kwargs={"parent_pk": self.quote.pk})
+        self.assertEqual(self.client.post(url, {"width": "840"}).status_code, 204)
+        content = self.client.get(list_url).content.decode()
+        self.assertIn("is-adjustable", content)
+        self.assertIn("width: 840px", content)
+
+    def test_choosing_as_the_page_overrides_the_default(self):
+        url = reverse("kitchen:quotelines:settings", kwargs={"parent_pk": self.quote.pk})
+        response = self.client.post(url, {"width": ""})
+        self.assertNotContains(response, "is-adjustable")
+
+    def test_print_stub(self):
+        url = reverse("kitchen:quotelines:print", kwargs={"parent_pk": self.quote.pk})
+        self.assertContains(self.client.get(url), "README")

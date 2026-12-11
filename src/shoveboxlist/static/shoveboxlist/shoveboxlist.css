@@ -69,7 +69,10 @@
   max-height: var(--sbl-max-height, none);
   container-type: inline-size; /* columns with hide_below fold away on narrow lists */
 }
-.sbl.is-full { max-width: none; box-sizing: border-box; }   /* width and position: see fitWidth() */
+.sbl.is-full { max-width: none; box-sizing: border-box; }
+.sbl.is-adjustable { resize: horizontal; max-width: 100%; min-width: min(16rem, 100%); box-sizing: border-box; }
+.sbl-print p { margin: 0 0 0.8rem; max-width: 34rem; }
+.sbl-print a { color: var(--sbl-accent); }   /* width and position: see fitWidth() */
 .sbl.head-small { --sbl-head-size: 0.85em; }
 .sbl.head-large { --sbl-head-size: 1.15em; }
 

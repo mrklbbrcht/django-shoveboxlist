@@ -377,14 +377,14 @@ class SettingsView(ShoveboxView):
     needs_edit = False   # read-only users may still set their own preferences
 
     def get(self, request, parent_pk):
-        form = prefs.PreferencesForm(initial=prefs.load(request, self.config.name))
+        form = prefs.PreferencesForm(initial=self.config.stored_preferences(request))
         return self.render_form(form)
 
     def post(self, request, parent_pk):
         form = prefs.PreferencesForm(request.POST)
         if not form.is_valid():
             return self.render_form(form, status=422)
-        prefs.save(request, self.config.name, form.cleaned_data)
+        prefs.save(request, self.config.name, form.cleaned_data, self.config.default_preferences)
         # Re-render in the newly chosen language.
         language = form.cleaned_data["language"] or translation.get_language()
         with translation.override(language):
@@ -403,3 +403,27 @@ class SettingsView(ShoveboxView):
             "title": _("Settings"),
         }
         return TemplateResponse(self.request, "shoveboxlist/dialog.html", context, status=status)
+
+
+class WidthView(ShoveboxView):
+    """POST width=<px>: the width the user dragged the list to (204, nothing to swap)."""
+
+    needs_edit = False
+
+    def post(self, request, parent_pk):
+        try:
+            width = int(float(request.POST.get("width", "")))
+        except ValueError:
+            return HttpResponseBadRequest(_("The width must be a number."))
+        prefs.save_width(request, self.config.name, max(200, min(width, 10000)),
+                         self.config.default_preferences)
+        return HttpResponse(status=204)
+
+
+class PrintView(ShoveboxView):
+    """GET: the popup behind "Print…". By default a stub that says where to build
+    printing in; set ShoveboxConfig.print_template, or replace this view."""
+
+    def get(self, request, parent_pk):
+        context = {"title": _("Print"), "parent": self.parent, "config": self.config}
+        return TemplateResponse(request, self.config.print_template, context)

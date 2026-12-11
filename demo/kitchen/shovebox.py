@@ -11,6 +11,9 @@ class QuoteLines(ShoveboxConfig):
     url_namespace = "kitchen:quotelines"   # the urls are included inside the "kitchen" app
     max_level = 6
     types = dict(QuoteLine.RecordType.choices)
+    # Until a user saves their own settings: a list they can widen or narrow by dragging
+    # its lower-right corner (remembered per user).
+    default_preferences = {"width": "custom", "custom_width": "1100"}
     columns = [
         Column("article", label=_("Article"), width="11ch", visible_for="N", hide_below="44rem"),
         Column("description", shrinkable=True),
