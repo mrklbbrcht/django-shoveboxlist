@@ -5,7 +5,7 @@ Every record is a row with columns, and you *shove* it left or right to change i
 tree. Numbering (1, 1.1, 1.1.2 …), subtotals and totals follow automatically.
 Version 2 is built on [htmx](https://htmx.org): every change is saved as you make it.
 
-![A quote as a shoveboxlist](docs/images/overview.png)
+![A quote as a shoveboxlist](https://raw.githubusercontent.com/mrklbbrcht/django-shoveboxlist/master/docs/images/overview.png)
 
 Typical uses: bills of quantities, quotes and estimates, specifications, outlines, checklists —
 anything that is a list of lines with a structure of titles, items and comments.
@@ -292,10 +292,11 @@ Layout: `src/shoveboxlist/` (the app), `demo/` (a project with the kitchen quote
 ## History
 
 The ShoveBoxList was designed by Mark Libbrecht and published in FoxTalk magazine, April 2001:
-[*"You Can Push it Around in Your… ShoveBoxList"*](./shoveboxlist_user.md), first implemented
+[*"You Can Push it Around in Your… ShoveBoxList"*](https://github.com/mrklbbrcht/django-shoveboxlist/blob/master/shoveboxlist_user.md), first implemented
 in Visual FoxPro, then as a Django app with inline formsets (version 1, 2023), and now on htmx
-(version 2). [Watch version 1 in action](https://www.youtube.com/watch?v=BFx_OxTRm7U).
+(version 2). [Watch version 1 in action](https://www.youtube.com/watch?v=BFx_OxTRm7U)
+(a video of the more powerful version 2 is being prepared).
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE). Copyright © 2001–2026 Mark Libbrecht.
+MIT — see [LICENSE](https://github.com/mrklbbrcht/django-shoveboxlist/blob/master/LICENSE). Copyright © 2001–2026 Mark Libbrecht.
