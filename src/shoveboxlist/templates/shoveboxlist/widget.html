@@ -1,4 +1,6 @@
-{% load i18n %}<div class="sbl{% if editing %} is-editing{% endif %}" id="{{ dom_id }}" role="treegrid"
+{% load i18n %}<div class="sbl{% if editing %} is-editing{% endif %}{% if prefs.density %} is-{{ prefs.density }}{% endif %}"
+     {% if prefs.theme %}data-sbl-theme="{{ prefs.theme }}"{% endif %}
+     {% if prefs.mode %}data-sbl-mode="{{ prefs.mode }}"{% if prefs.theme == "bootstrap" %} data-bs-theme="{{ prefs.mode }}"{% endif %}{% endif %} id="{{ dom_id }}" role="treegrid"
      aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
      data-sbl data-url="{{ urls.list }}" data-max-level="{{ max_level }}"
      data-clipboard="{{ clipboard.op|default:'' }}" data-clipboard-count="{{ clipboard.pks|length|default:0 }}"
@@ -7,7 +9,7 @@
      {% if message %}data-message="{{ message }}"{% endif %}
      {% if live_numbering %}data-numbering="dotted"{% endif %}
      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-     style="--sbl-cols: {{ grid }}; --sbl-indent: {{ indent }}; --sbl-max-level: {{ max_level }};">
+     style="--sbl-cols: {{ grid }}; --sbl-max-level: {{ max_level }};{% if indent %} --sbl-indent-base: {{ indent }};{% endif %}{% if prefs.height %} --sbl-max-height: {{ prefs.height }};{% endif %}">
   <div class="sbl-head" role="row">
     <div class="sbl-grip" role="columnheader"><span class="sbl-sr">{% translate "Level" %}</span></div>
     <div class="sbl-typecell" role="columnheader"><span class="sbl-sr">{% translate "Record type" %}</span></div>

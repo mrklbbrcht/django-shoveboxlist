@@ -1,15 +1,14 @@
 /* django-shoveboxlist — Bootstrap 5.3 theme.
  *
- * Load after shoveboxlist.css on a page that uses Bootstrap 5.3 or a Bootswatch
- * theme ({% shoveboxlist_media theme="bootstrap" %}). The list then takes its
- * colours, font and radius from Bootstrap's CSS variables, so it follows the
- * Bootswatch theme and data-bs-theme="dark". Every value has a fallback.
+ * Applies to lists with data-sbl-theme="bootstrap" (SHOVEBOXLIST_THEME =
+ * "bootstrap", or the user's setting). The list then takes its colours, font and
+ * radius from Bootstrap's CSS variables, so it follows the Bootswatch theme and
+ * data-bs-theme="dark" of the page. Every value has a fallback. {% shoveboxlist_media %}
+ * always loads this file. Your own theme: the same, with your own name.
  */
 
-.sbl,
-.sbl-menu,
-.sbl-dialog,
-.sbl-toast {
+/* :where() keeps the specificity low, so density settings (.sbl.is-touch) still win. */
+:where(.sbl, .sbl-menu, .sbl-dialog, .sbl-toast)[data-sbl-theme="bootstrap"] {
   --sbl-bg: var(--bs-body-bg, #fff);
   --sbl-fg: var(--bs-body-color, #212529);
   --sbl-muted: var(--bs-secondary-color, #6c757d);

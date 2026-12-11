@@ -67,8 +67,8 @@ cd demo && python manage.py test kitchen
 ## Using it in your project
 
 **1. Install** (from this branch for now), add `"shoveboxlist"` to `INSTALLED_APPS` (it needs
-`django.contrib.auth` and sessions) and run `python manage.py migrate`: the app has two tables,
-the clipboard of logged-in users and the undo steps. Optional: `pip install xlsxwriter` for
+`django.contrib.auth` and sessions) and run `python manage.py migrate`: the app has three tables:
+the clipboard and the settings of logged-in users, and the undo steps. Optional: `pip install xlsxwriter` for
 the Excel export.
 
 **2. Model**: subclass `ShoveboxItem`. It adds `position`, `level`, `recordtype`,
@@ -187,6 +187,15 @@ the default and a Dutch translation is included. The menu is the template
 `django-admin makemessages -l <code>` in `src/shoveboxlist`. In the demo, switch the language in
 the header.
 
+## Settings (per user)
+
+*Settings…* in the menu opens a popup with the height of the list, the density (normal,
+compact, or touch: larger records, grips and buttons, long-press opens the menu), the
+language, light/dark and the theme. Every setting defaults to "as the environment": the
+active Django language, the page's Bootstrap theme and colour mode or the system's, and
+`SHOVEBOXLIST_THEME` (override `environment_theme(request)` to decide per request). They are
+kept per logged-in user (table `shoveboxlist_preference`), else in the session.
+
 ## Themes
 
 Every colour, the font and the radius are CSS custom properties on `.sbl` (and on the menu,
@@ -196,12 +205,15 @@ see the top of `shoveboxlist.css`. Override them in your own stylesheet, or use 
 theme, which maps them to Bootstrap 5.3's CSS variables, so the list follows any Bootswatch
 theme and `data-bs-theme="dark"`:
 
-```django
-{% shoveboxlist_media theme="bootstrap" %}   {# or SHOVEBOXLIST_THEME = "bootstrap" #}
+```python
+SHOVEBOXLIST_THEME = "bootstrap"
 ```
 
-Your own theme: put `themes/<name>.css` in a `static/shoveboxlist/` folder of your project and
-use `theme="<name>"`. The demo has a theme picker with all Bootswatch themes and a dark switch.
+Which theme a list shows: the user's setting, else `SHOVEBOXLIST_THEME` (`"bootstrap"`, or empty
+for the built-in look, which also has a dark mode following the system). Your own theme: put
+`themes/<name>.css` in a `static/shoveboxlist/` folder of your project, scope its rules with
+`[data-sbl-theme="<name>"]` (see `themes/bootstrap.css`) and list it in `SHOVEBOXLIST_THEMES`
+so users can pick it. The demo has a theme picker with all Bootswatch themes and a dark switch.
 
 ## Design
 

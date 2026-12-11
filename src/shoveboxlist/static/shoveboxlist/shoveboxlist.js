@@ -41,6 +41,21 @@
     return (texts[key] || key).replace(/\{(\w+)\}/g, (match, name) => (name in values ? values[name] : match));
   }
 
+  /** Give an element outside the list (menu, popup, message) the list's theme,
+   *  light/dark mode and density, so it looks like it belongs to it. */
+  function skin(element, list) {
+    if (!element || !list) return element;
+    for (const name of ["data-sbl-theme", "data-sbl-mode", "data-bs-theme"]) {
+      const value = list.getAttribute(name);
+      if (value) element.setAttribute(name, value);
+      else element.removeAttribute(name);
+    }
+    for (const density of ["is-compact", "is-touch"]) {
+      element.classList.toggle(density, list.classList.contains(density));
+    }
+    return element;
+  }
+
   // ---------------------------------------------------------------- htmx setup
   document.addEventListener("DOMContentLoaded", () => {
     if (window.htmx) {
@@ -224,16 +239,21 @@
     return dialog;
   }
 
-  function openEditor(row) {
-    const list = row.closest(LIST);
-    if (!list.classList.contains("is-editing") || !window.htmx) return;
-    const dialog = dialogFor(list);
+  function openDialog(list, path) {
+    if (!window.htmx) return;
+    const dialog = skin(dialogFor(list), list);
     const body = dialog.querySelector(".sbl-dialog-body");
-    htmx.ajax("GET", `${list.dataset.url}${row.dataset.pk}/edit/`, { target: body, swap: "innerHTML" })
+    htmx.ajax("GET", `${list.dataset.url}${path}`, { target: body, swap: "innerHTML" })
       .then(() => {
         dialog.showModal();
         body.querySelector("input:not([type=hidden]), select, textarea")?.focus();
       });
+  }
+
+  function openEditor(row) {
+    const list = row.closest(LIST);
+    if (!list.classList.contains("is-editing")) return;
+    openDialog(list, `${row.dataset.pk}/edit/`);
   }
 
   document.addEventListener("dblclick", (event) => {
@@ -250,6 +270,10 @@
   // ---------------------------------------------------------------- after swaps
   document.addEventListener("htmx:afterSettle", () => {
     for (const list of document.querySelectorAll(LIST)) {
+      // The menu is cloned from the list's template: rebuild it next time,
+      // its texts may have changed (language setting).
+      menus.get(list.id)?.remove();
+      menus.delete(list.id);
       // State the server put in the HTML after a structural change.
       if (list.dataset.select !== undefined) {
         selections.set(list.id, new Set(list.dataset.select.split(",").filter(Boolean)));
@@ -260,11 +284,11 @@
         const id = list.id;
         toast(t(list, "deleted", { n: list.dataset.deleted }), {
           label: t(list, "undo"), run: () => actions.undo(document.getElementById(id)),
-        });
+        }, list);
         delete list.dataset.deleted;
       }
       if (list.dataset.message) {
-        toast(list.dataset.message);
+        toast(list.dataset.message, null, list);
         delete list.dataset.message;
       }
       const fresh = list.querySelector("[data-autofocus]");
@@ -310,7 +334,7 @@
     if (list && window.htmx) htmx.ajax("GET", list.dataset.url, { target: `#${list.id}`, swap: "outerHTML" });
   }
 
-  function toast(message, action = null) {
+  function toast(message, action = null, list = null) {
     document.querySelectorAll(".sbl-toast").forEach((old) => old.remove());
     const note = document.createElement("div");
     note.className = "sbl-toast";
@@ -323,6 +347,7 @@
       button.addEventListener("click", () => { note.remove(); action.run(); });
       note.append(button);
     }
+    skin(note, list);
     document.body.append(note);
     setTimeout(() => note.remove(), action ? 8000 : 5000);
   }
@@ -333,19 +358,19 @@
     if (!list) return;
     if (xhr.status === 409) {
       document.querySelectorAll("dialog.sbl-dialog[open]").forEach((d) => d.close());
-      toast(xhr.responseText || t(list, "conflict"));
+      toast(xhr.responseText || t(list, "conflict"), null, list);
       reload(list);
     } else if (xhr.status === 400 && xhr.responseText && xhr.responseText.length < 200) {
-      toast(xhr.responseText);
+      toast(xhr.responseText, null, list);
     } else {
-      toast(t(list, "couldNotSave", { status: xhr.status }));
+      toast(t(list, "couldNotSave", { status: xhr.status }), null, list);
       reload(list);
     }
   });
 
   document.addEventListener("htmx:sendError", (event) => {
     const list = listOf(event.detail.elt);
-    if (list) toast(t(list, "noConnection"));
+    if (list) toast(t(list, "noConnection"), null, list);
   });
 
   // ================================================================ phase 3: structure
@@ -399,6 +424,7 @@
     collapse: (list, row) => row?.matches("[aria-expanded=true]") && post(list, `${row.dataset.pk}/toggle/`, { collapsed: "1" }),
     expand: (list, row) => row?.matches("[aria-expanded=false]") && post(list, `${row.dataset.pk}/toggle/`, { collapsed: "0" }),
     export: (list) => { window.location.href = `${list.dataset.url}export/`; },
+    settings: (list) => openDialog(list, "settings/"),
     "move-up": (list, row) => moveStep(list, row, -1),
     "move-down": (list, row) => moveStep(list, row, +1),
   };
@@ -407,7 +433,7 @@
     const ids = idsFor(list, row);
     if (!ids.length) return;
     post(list, "clipboard/", { op, ids: ids.join(",") }).then(() =>
-      toast(t(list, op === "cut" ? "cut" : "copied", { n: ids.length })));
+      toast(t(list, op === "cut" ? "cut" : "copied", { n: ids.length }), null, list));
   }
 
   /** The DOM rows of a record's branch (the record and the deeper ones after it). */
@@ -495,7 +521,7 @@
     closeMenu();
     const m = getMenu(list);
     if (!m) return;
-    menu = m;
+    menu = skin(m, list);
     if (row && !selectionOf(list).has(row.dataset.pk)) {
       // Right-click outside the selection: work on that record only.
       selectionOf(list).clear();
@@ -534,6 +560,31 @@
   document.addEventListener("pointerdown", (event) => {
     if (menu && !menu.hidden && !menu.contains(event.target)) closeMenu();
   });
+
+  let longPress = null;
+  document.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch") return;
+    const list = event.target.closest(LIST);
+    if (!isEditing(list)) return;
+    const row = event.target.closest(ROW);
+    const { clientX: x, clientY: y } = event;
+    clearTimeout(longPress?.timer);
+    longPress = {
+      x, y,
+      timer: setTimeout(() => {
+        if (menu && !menu.hidden) return;          // the browser's contextmenu event came first
+        if (row) currentRow = row.id;
+        openMenu(list, row, x, y);
+      }, 600),
+    };
+  });
+  const cancelLongPress = (event) => {
+    if (!longPress) return;
+    if (event.type === "pointermove" && Math.hypot(event.clientX - longPress.x, event.clientY - longPress.y) < 10) return;
+    clearTimeout(longPress.timer);
+    longPress = null;
+  };
+  ["pointermove", "pointerup", "pointercancel"].forEach((type) => document.addEventListener(type, cancelLongPress));
   window.addEventListener("resize", () => closeMenu());
   document.addEventListener("scroll", () => closeMenu(), true);
 

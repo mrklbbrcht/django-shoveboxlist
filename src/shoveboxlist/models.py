@@ -62,3 +62,21 @@ class UndoStep(models.Model):
 
     def __str__(self):
         return f"{self.kind} {self.label} ({self.list} {self.parent})"
+
+
+class Preference(models.Model):
+    """A logged-in user's settings for one kind of list (height, language, mode,
+    theme, density). Anonymous users keep them in their session."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    list = models.CharField(max_length=100)
+    data = models.JSONField(default=dict)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "list"], name="shoveboxlist_preference_unique"),
+        ]
+
+    def __str__(self):
+        return f"{self.user} · {self.list}"

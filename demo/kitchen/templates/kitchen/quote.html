@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ quote }} · shoveboxlist demo</title>
   {% if bootstrap_css %}<link rel="stylesheet" href="{{ bootstrap_css }}">{% endif %}
-  {% if theme %}{% shoveboxlist_media theme="bootstrap" %}{% else %}{% shoveboxlist_media %}{% endif %}
+  {% shoveboxlist_media %}
   <style>
     body { font-family: system-ui, sans-serif; margin: 2rem; }
     header { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; margin-bottom: 0.8rem; }
@@ -25,9 +25,9 @@
     <a href="{% url 'admin:kitchen_quote_change' quote.pk %}">admin</a>
 
     <form method="get">
-      <label for="theme">Theme</label>
+      <label for="theme">Page theme</label>
       <select id="theme" name="theme" onchange="this.form.submit()">
-        <option value="">built-in</option>
+        <option value="">none (built-in look)</option>
         {% for name in themes %}<option value="{{ name }}"{% if name == theme %} selected{% endif %}>{{ name }}</option>{% endfor %}
       </select>
       <label><input type="checkbox" name="dark" value="1" onchange="this.form.submit()"{% if dark %} checked{% endif %}> dark</label>
@@ -46,7 +46,8 @@
   <p class="hint">
     Every change is saved immediately. Right-click for the menu ·
     shove with the grip or Alt+←/→ (Shift: without children) · drag the number to move ·
-    double-click or Alt+Enter: popup editor · Ctrl+Z: undo ·
+    double-click or Alt+Enter: popup editor · Ctrl+Z: undo · menu → Settings: height, density,
+    language, light/dark and theme of the list ·
     drag the lower-right corner to narrow the list.
   </p>
   <div class="resizable">

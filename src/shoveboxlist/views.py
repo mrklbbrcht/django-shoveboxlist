@@ -4,10 +4,11 @@ from dataclasses import replace
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.template.response import TemplateResponse
+from django.utils import translation
 from django.utils.translation import gettext as _
 from django.views import View
 
-from . import export, undo
+from . import export, prefs, undo
 
 
 
@@ -21,10 +22,18 @@ class ShoveboxView(View):
         if not self.config.has_permission(request, self.parent):
             raise PermissionDenied
 
+    needs_edit = True   # POSTs need can_edit()
+
     def dispatch(self, request, *args, **kwargs):
-        if request.method == "POST" and not self.config.can_edit(request, self.parent):
+        if request.method == "POST" and self.needs_edit and not self.config.can_edit(request, self.parent):
             raise PermissionDenied
-        return super().dispatch(request, *args, **kwargs)
+        # The user's language setting for this list, else the active (environment's) language.
+        language = prefs.load(request, self.config.name)["language"] or translation.get_language()
+        with translation.override(language):
+            response = super().dispatch(request, *args, **kwargs)
+            if hasattr(response, "render") and not response.is_rendered:
+                response.render()   # render now, inside the language override
+        return response
 
     # --- helpers ---------------------------------------------------------------
 
@@ -361,3 +370,37 @@ class ExportView(ShoveboxView):
         if request.GET.get("format") == "csv":
             return export.csv_response(self.config, request, self.parent)
         return export.xlsx_response(self.config, request, self.parent)
+
+
+class SettingsView(ShoveboxView):
+    """The settings popup: height, density, language, light/dark, theme (per user)."""
+
+    needs_edit = False   # read-only users may still set their own preferences
+
+    def get(self, request, parent_pk):
+        form = prefs.PreferencesForm(initial=prefs.load(request, self.config.name))
+        return self.render_form(form)
+
+    def post(self, request, parent_pk):
+        form = prefs.PreferencesForm(request.POST)
+        if not form.is_valid():
+            return self.render_form(form, status=422)
+        prefs.save(request, self.config.name, form.cleaned_data)
+        # Re-render in the newly chosen language.
+        language = form.cleaned_data["language"] or translation.get_language()
+        with translation.override(language):
+            response = self.widget(headers={
+                "HX-Retarget": f"#sbl-{self.config.name}-{self.parent.pk}",
+                "HX-Reswap": "outerHTML",
+                "HX-Trigger": json.dumps({"sbl:closeDialog": {}}),
+            })
+            response.render()
+        return response
+
+    def render_form(self, form, status=200):
+        context = {
+            "form": form,
+            "action": self.request.path,
+            "title": _("Settings"),
+        }
+        return TemplateResponse(self.request, "shoveboxlist/dialog.html", context, status=status)

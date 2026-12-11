@@ -1,3 +1,5 @@
+from django.utils.translation import gettext_lazy as _
+
 from shoveboxlist import Column, Computed, ShoveboxConfig
 
 from .models import QuoteLine
@@ -10,11 +12,19 @@ class QuoteLines(ShoveboxConfig):
     max_level = 6
     types = dict(QuoteLine.RecordType.choices)
     columns = [
-        Column("article", width="11ch", visible_for="N"),
+        Column("article", label=_("Article"), width="11ch", visible_for="N"),
         Column("description", shrinkable=True),
-        Column("unit_type", label="Type", width="6ch", visible_for="N", show_value=True),
-        Column("unit", width="6ch", visible_for="N"),
-        Column("quantity", label="Qty", width="8ch", visible_for="N"),
-        Column("unit_price", label="Price", width="10ch", visible_for="N"),
-        Computed("amount", width="11ch", visible_for="N", subtotal=True, total=True),
+        Column("unit_type", label=_("Type"), width="6ch", visible_for="N", show_value=True),
+        Column("unit", label=_("Unit"), width="6ch", visible_for="N"),
+        Column("quantity", label=_("Qty"), width="8ch", visible_for="N"),
+        Column("unit_price", label=_("Price"), width="10ch", visible_for="N"),
+        Computed("amount", label=_("Amount"), width="11ch", visible_for="N", subtotal=True, total=True),
     ]
+
+    @classmethod
+    def environment_theme(cls, request):
+        # The demo page can switch between its own look and Bootstrap/Bootswatch:
+        # follow it (see views.quote). A real project sets SHOVEBOXLIST_THEME instead.
+        if request is not None and getattr(request, "session", {}).get("demo_page_theme"):
+            return "bootstrap"
+        return super().environment_theme(request)

@@ -399,3 +399,64 @@ class Phase4Tests(TestCase):
         response = self.client.get(self.url("export"))
         self.assertEqual(response.content[:2], b"PK")      # a zip: .xlsx
         self.assertIn("kitchen-a.xlsx", response["Content-Disposition"])
+
+
+class SettingsAndLanguageTests(TestCase):
+    """User settings (height, density, language, mode, theme) and translations."""
+
+    def setUp(self):
+        self.quote = Quote.objects.create(description="Kitchen")
+        QuoteLine.objects.create(quote=self.quote, position=10, level=0, recordtype="T", description="Materials")
+        QuoteLine.objects.create(quote=self.quote, position=20, level=1, recordtype="N", description="Base",
+                                 quantity=2, unit_price="80.00")
+
+    def url(self, name):
+        return reverse(f"kitchen:quotelines:{name}", kwargs={"parent_pk": self.quote.pk})
+
+    def test_settings_form(self):
+        response = self.client.get(self.url("settings"))
+        self.assertContains(response, "<form")
+        self.assertContains(response, 'name="density"')
+
+    def test_settings_change_the_list(self):
+        response = self.client.post(self.url("settings"), {
+            "height": "450px", "density": "touch", "language": "nl", "mode": "dark", "theme": "bootstrap"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("sbl:closeDialog", response["HX-Trigger"])
+        content = response.content.decode()
+        self.assertIn("is-touch", content)
+        self.assertIn("--sbl-max-height: 450px", content)
+        self.assertIn('data-sbl-theme="bootstrap"', content)
+        self.assertIn('data-bs-theme="dark"', content)
+        self.assertIn("Alles dichtklappen", content)          # the menu, in Dutch
+        self.assertIn("Aantal", content)                      # a column title, in Dutch
+        # and it sticks
+        self.assertContains(self.client.get(self.url("list")), "Alles dichtklappen")
+
+    def test_language_follows_the_environment_by_default(self):
+        english = self.client.get(self.url("list"))
+        self.assertContains(english, "Collapse all")
+        dutch = self.client.get(self.url("list"), HTTP_ACCEPT_LANGUAGE="nl")
+        self.assertContains(dutch, "Alles dichtklappen")
+        self.assertContains(dutch, "Prijspost")               # record type label
+
+    def test_read_only_users_may_change_their_settings(self):
+        original = QuoteLines.can_edit
+        QuoteLines.can_edit = classmethod(lambda cls, request, parent: False)
+        try:
+            response = self.client.post(self.url("settings"), {"density": "compact"})
+            self.assertEqual(response.status_code, 200)
+        finally:
+            QuoteLines.can_edit = original
+
+    def test_settings_follow_a_logged_in_user(self):
+        user = User.objects.create_user("mark", password="not-used")
+        first, second = Client(), Client()
+        first.force_login(user)
+        second.force_login(user)
+        first.post(self.url("settings"), {"density": "touch"})
+        self.assertContains(second.get(self.url("list")), "is-touch")
+
+    def test_invalid_setting(self):
+        response = self.client.post(self.url("settings"), {"density": "huge"})
+        self.assertEqual(response.status_code, 422)

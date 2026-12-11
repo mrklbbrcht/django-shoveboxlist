@@ -1,0 +1,81 @@
+"""Per-user settings of a shoveboxlist: height, language, light/dark, theme, density.
+
+Every setting has an empty default that means "as the environment": the active
+Django language, the page's Bootstrap theme / colour mode or the operating
+system's, and the project defaults (SHOVEBOXLIST_THEME).
+"""
+
+from django import forms
+from django.conf import settings
+from django.utils.translation import gettext_lazy as _
+
+SESSION_KEY = "shoveboxlist_prefs"
+
+HEIGHTS = [
+    ("", _("Automatic (the whole list)")),
+    ("300px", "300 px"),
+    ("450px", "450 px"),
+    ("600px", "600 px"),
+    ("50vh", _("Half the window")),
+    ("75vh", _("Three quarters of the window")),
+    ("90vh", _("Almost the whole window")),
+]
+MODES = [("", _("As the environment")), ("light", _("Light")), ("dark", _("Dark"))]
+DENSITIES = [
+    ("", _("Normal")),
+    ("compact", _("Compact")),
+    ("touch", _("Touch (tablet, smartphone)")),
+]
+
+
+def theme_choices():
+    themes = [("", _("As the environment")), ("builtin", _("Built-in")), ("bootstrap", _("Bootstrap / Bootswatch"))]
+    for name in getattr(settings, "SHOVEBOXLIST_THEMES", []):   # your own themes/<name>.css
+        themes.append((name, name))
+    return themes
+
+
+def language_choices():
+    return [("", _("As the environment"))] + [(code, name) for code, name in settings.LANGUAGES]
+
+
+class PreferencesForm(forms.Form):
+    height = forms.ChoiceField(label=_("Height of the list"), choices=HEIGHTS, required=False)
+    density = forms.ChoiceField(label=_("Density"), choices=DENSITIES, required=False,
+                                help_text=_("Touch: larger records, grips and buttons; long-press opens the menu."))
+    language = forms.ChoiceField(label=_("Language"), choices=language_choices, required=False)
+    mode = forms.ChoiceField(label=_("Light or dark"), choices=MODES, required=False)
+    theme = forms.ChoiceField(label=_("Theme"), choices=theme_choices, required=False)
+
+
+FIELDS = list(PreferencesForm.base_fields)
+
+
+def _user(request):
+    user = getattr(request, "user", None)
+    return user if user is not None and user.is_authenticated else None
+
+
+def load(request, name: str) -> dict:
+    data = {}
+    if request is not None:
+        if user := _user(request):
+            from .models import Preference
+
+            row = Preference.objects.filter(user=user, list=name).first()
+            data = row.data if row else {}
+        elif hasattr(request, "session"):
+            data = request.session.get(SESSION_KEY, {}).get(name, {})
+    return {key: data.get(key, "") for key in FIELDS}
+
+
+def save(request, name: str, data: dict) -> None:
+    data = {key: data.get(key, "") or "" for key in FIELDS}
+    if user := _user(request):
+        from .models import Preference
+
+        Preference.objects.update_or_create(user=user, list=name, defaults={"data": data})
+    else:
+        all_prefs = dict(request.session.get(SESSION_KEY, {}))
+        all_prefs[name] = data
+        request.session[SESSION_KEY] = all_prefs

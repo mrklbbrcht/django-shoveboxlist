@@ -26,6 +26,7 @@ def quote(request, pk):
         bootstrap_css = f"https://cdn.jsdelivr.net/npm/bootswatch@5.3.3/dist/{theme}/bootstrap.min.css"
     else:
         bootstrap_css = ""
+    request.session["demo_page_theme"] = theme   # read by QuoteLines.environment_theme
     return render(request, "kitchen/quote.html", {
         "quote": get_object_or_404(Quote, pk=pk),
         "quotes": Quote.objects.order_by("pk"),

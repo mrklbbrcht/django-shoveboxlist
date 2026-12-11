@@ -83,6 +83,9 @@ msgstr "Bewerken…"
 msgid "Export to Excel"
 msgstr "Exporteren naar Excel"
 
+msgid "Settings…"
+msgstr "Instellingen…"
+
 msgid "Delete"
 msgstr "Verwijderen"
 
@@ -218,6 +221,9 @@ msgstr "Ongedaan gemaakt: %(action)s"
 msgid "Undone"
 msgstr "Ongedaan gemaakt"
 
+msgid "Settings"
+msgstr "Instellingen"
+
 msgid "Nothing to undo."
 msgstr "Er is niets om ongedaan te maken."
 
@@ -229,3 +235,57 @@ msgstr "Niet toegestaan."
 
 msgid "The list was changed since, so this can no longer be undone."
 msgstr "De lijst is intussen gewijzigd, dus dit kan niet meer ongedaan gemaakt worden."
+
+msgid "Automatic (the whole list)"
+msgstr "Automatisch (de hele lijst)"
+
+msgid "Half the window"
+msgstr "Half venster"
+
+msgid "Three quarters of the window"
+msgstr "Driekwart venster"
+
+msgid "Almost the whole window"
+msgstr "Bijna het hele venster"
+
+msgid "As the environment"
+msgstr "Zoals de omgeving"
+
+msgid "Light"
+msgstr "Licht"
+
+msgid "Dark"
+msgstr "Donker"
+
+msgid "Normal"
+msgstr "Normaal"
+
+msgid "Compact"
+msgstr "Compact"
+
+msgid "Touch (tablet, smartphone)"
+msgstr "Aanraken (tablet, smartphone)"
+
+msgid "Built-in"
+msgstr "Ingebouwd"
+
+msgid "Bootstrap / Bootswatch"
+msgstr "Bootstrap / Bootswatch"
+
+msgid "Height of the list"
+msgstr "Hoogte van de lijst"
+
+msgid "Density"
+msgstr "Dichtheid"
+
+msgid "Touch: larger records, grips and buttons; long-press opens the menu."
+msgstr "Aanraken: grotere records, grips en knoppen; lang drukken opent het menu."
+
+msgid "Language"
+msgstr "Taal"
+
+msgid "Light or dark"
+msgstr "Licht of donker"
+
+msgid "Theme"
+msgstr "Thema"

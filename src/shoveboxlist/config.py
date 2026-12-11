@@ -20,10 +20,13 @@ from django import forms
 from django.db import models, transaction
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
+from django.conf import settings
 from django.utils import formats
+from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from . import prefs
 from .tree import (
     branch_indices, build_tree, delete_records, dotted, fit_block, move_block, normalize_levels, shove,
 )
@@ -86,7 +89,7 @@ class Column:
     def bind(self, model: type[models.Model]) -> None:
         self.field = model._meta.get_field(self.name)
         if self.label is None:
-            self.label = str(self.field.verbose_name)[:1].upper() + str(self.field.verbose_name)[1:]
+            self.label = capfirst(self.field.verbose_name)   # stays lazy: translated per request
         numeric = isinstance(self.field, (models.DecimalField, models.IntegerField, models.FloatField))
         if self.align is None:
             self.align = "end" if numeric and not self.field.choices else "start"
@@ -268,6 +271,7 @@ class ShoveboxConfig:
             path("undo/", views.UndoView.as_view(config=cls), name="undo"),
             path("redo/", views.RedoView.as_view(config=cls), name="redo"),
             path("export/", views.ExportView.as_view(config=cls), name="export"),
+            path("settings/", views.SettingsView.as_view(config=cls), name="settings"),
         ]
         return patterns, cls.name
 
@@ -610,6 +614,20 @@ class ShoveboxConfig:
 
     # --- rendering -------------------------------------------------------------
 
+    @classmethod
+    def environment_theme(cls, request) -> str:
+        """The theme when the user chose "as the environment": SHOVEBOXLIST_THEME.
+        Override to decide per request (e.g. by the theme of the surrounding page)."""
+        return getattr(settings, "SHOVEBOXLIST_THEME", "")
+
+    @classmethod
+    def preferences(cls, request) -> dict:
+        """The user's settings (see prefs.py), with the environment's defaults filled in."""
+        p = prefs.load(request, cls.name)
+        theme = p["theme"] or cls.environment_theme(request)
+        p["theme"] = "" if theme == "builtin" else theme
+        return p
+
     @staticmethod
     def client_messages() -> dict:
         """Texts the script shows, translated here. {n} and {status} are filled in there."""
@@ -627,7 +645,8 @@ class ShoveboxConfig:
 
     @classmethod
     def grid_template(cls) -> str:
-        return " ".join(["1.25rem", "1.6rem", cls.number_width] + [c.track for c in cls.columns])
+        return " ".join(["var(--sbl-grip-w)", "var(--sbl-type-w)", cls.number_width]
+                        + [c.track for c in cls.columns])
 
     @staticmethod
     def merge_hidden(cells: list[Cell]) -> list[Cell]:
@@ -742,6 +761,7 @@ class ShoveboxConfig:
             # the script can preview the default numbering live while shoving
             "live_numbering": cls.numbering is dotted,
             "client_messages": cls.client_messages(),
+            "prefs": cls.preferences(request),
             "messages_id": f"{prefix}-messages",
             "urls": {
                 "list": reverse(f"{ns}:list", kwargs={"parent_pk": parent.pk}),
