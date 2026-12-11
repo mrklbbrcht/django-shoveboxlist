@@ -1,136 +1,302 @@
-# Django-Shoveboxlist
+# django-shoveboxlist
 
+**A hierarchical list widget for Django that is a table and a tree at the same time.**
+Every record is a row with columns, and you *shove* it left or right to change its level in the
+tree. Numbering (1, 1.1, 1.1.2 …), subtotals and totals follow automatically.
+Version 2 is built on [htmx](https://htmx.org): every change is saved as you make it.
 
+![A quote as a shoveboxlist](https://raw.githubusercontent.com/mrklbbrcht/django-shoveboxlist/master/docs/images/overview.png)
 
-[![Watch the video](https://i9.ytimg.com/vi_webp/BFx_OxTRm7U/mq1.webp?sqp=CKTBlKcG-oaymwEmCMACELQB8quKqQMa8AEB-AH-CYACugWKAgwIABABGEogZShFMA8=&rs=AOn4CLD8a_ttc1HqHp-AzU4DYfU3k0UVSw)](https://www.youtube.com/watch?v=BFx_OxTRm7U)
+Typical uses: bills of quantities, quotes and estimates, specifications, outlines, checklists —
+anything that is a list of lines with a structure of titles, items and comments.
 
+## Contents
 
+- [Features](#features)
+- [Try the demo](#try-the-demo)
+- [Using it in your project](#using-it-in-your-project)
+- [Configuration](#configuration)
+- [Working with the list](#working-with-the-list)
+- [Settings, themes and languages](#settings-themes-and-languages)
+- [Printing](#printing)
+- [How it works](#how-it-works)
+- [Development](#development)
+- [History](#history)
+- [Licence](#licence)
 
-Features [here](./shoveboxlist_user.md) 
+## Features
 
+- **Table and tree in one**: a flat, ordered list in which every record has a level. The tree
+  follows from order and level; a record is at most one level deeper than the one above it.
+- **Shoving**: drag the grip sideways (or Alt+←/→) to change a record's level, with or without
+  what is under it. The numbering follows live.
+- **Record types** with their own columns and colours: price items, titles and comments by
+  default (`visible_for="NT"` per column); a 3D button cycles through them.
+- **Saved as you type**: one field at a time, with validation; computed columns, subtotals per
+  title and totals are refreshed without disturbing your typing.
+- **Structure**: insert, delete, move up/down, drag & drop, cut/copy/paste with branches —
+  also between two lists (another quote) and between browsers of the same user.
+- **Undo and redo** of every change, refused when someone else changed the list since.
+- **Expand and collapse** branches; **export** to Excel with outline groups per level, or CSV.
+- **Popup editor** for a whole record (double-click), any ModelForm, crispy-forms ready.
+- **Several users**: a version per record catches concurrent edits.
+- **Per-user settings**: width, height, density (compact, normal, touch), size of the column
+  titles, long texts, language, light/dark, theme.
+- **Looks**: themable through CSS custom properties; a Bootstrap 5.3 theme follows any
+  Bootswatch theme and dark mode. Never scrolls sideways: a shrinkable column absorbs the
+  indentation and columns fold away on narrow screens.
+- **Translatable** (English, Dutch included), **keyboard and touch friendly**, ARIA `treegrid`.
+- **Small**: htmx plus one script of its own; no other JavaScript libraries.
 
-## 1. pip install django-shoveboxlist
+## Try the demo
 
-Note: Possibly you need to install django-calculation
-
-## 2. Add "shoveboxlist" to your INSTALLED_APPS setting like this::
-
-```
-	INSTALLED_APPS = [
-		...
-		'shoveboxlist',
-	]
-```
-
-
-## 3. Define your Model to be used 
-
-An integer field to indicate the level and a character field that characterizes the tri-state button states are **mandatory**.
-
-example
-
-```
-# Bill Of Materials Model
-class Bom(models.Model):
-    class RecordType(models.TextChoices): 
-        N = 'N', 'Normal items'
-        T = 'T', 'Title'
-        C = 'C',  'Comment'
-
-    class UnitTypes(models.TextChoices): 
-        LS = "LS", "Lump Sum"
-        FQ = "FQ", "Fixed Quantity"
-        EQ = "EQ",  'Estimated Quantity'
-
-    class Units(models.IntegerChoices):
-        PC = 1 , 'Piece'
-        M = 2 , 'm'
-        M2 = 3 ,'m²'
-        HR = 4 , 'hour'
-
-    package = models.ForeignKey(Package,on_delete=models.CASCADE)
-    level = models.IntegerField(default=0)
-    recordtype = models.CharField( max_length=1, choices=RecordType.choices, default= RecordType.N)
-    ref = models.CharField(verbose_name='Reference',max_length=20,blank=True,default='')  
-    article = models.CharField(verbose_name='Article',max_length=20,blank=True, default="")  
-    description = models.CharField(max_length=120,verbose_name='Price Item',blank=True,default="")
-    unit_type =  models.CharField( max_length=2, verbose_name='Unit Type',choices=UnitTypes.choices, default= UnitTypes.FQ ) 
-    unit =  models.IntegerField(choices=Units.choices, default= Units.PC) 
-    quantity = models.DecimalField(verbose_name='Aantal',default=0, max_digits=9, decimal_places=2)
-    unit_price = models.DecimalField(verbose_name='Unit Price',default=0, max_digits=9, decimal_places=2)
-
-    def __str__(self):
-        return self.description + " "+ str(self.quantity) +" "+self.unit_type+" "+str(self.unit_price)
-
-    class Meta:
-       ordering=["ref"]
-
-     
+```bash
+git clone https://github.com/mrklbbrcht/django-shoveboxlist.git
+cd django-shoveboxlist
+python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install "Django>=5.2" xlsxwriter
+cd demo
+python manage.py migrate
+python manage.py loaddata kitchen
+python manage.py createsuperuser                     # optional: log in to share the clipboard
+python manage.py runserver
 ```
 
-## 4. Defining your form:
+Open <http://localhost:8000/>: a kitchen quote. The header has a theme picker (all Bootswatch
+themes, dark mode) and a language switch. To try it on a phone or tablet on your network, start
+the server with `python manage.py runserver 0.0.0.0:8000` and open `http://<your computer's
+IP>:8000/` there.
 
-Define a Form by subclassing ShoveBox. For styling and event response reasons, all fields of the form have to have its widgets specified by using a Shoveboxlist compatible widget
+## Using it in your project
 
-Tri-state selection button :
-To define if a field will be visible for each of the three positions, a visibility attribute has to be added. This mask is 3 characters long and and contains either 1 for visible and  0 for invisible 
-e.g.   'visibility':'100' means the field will be visible when position 1 is selected and invisible if position 2 or 3 are selected.
+Requirements: Python 3.10+, Django 5.2 or 6.0, `django.contrib.auth` and sessions.
+Optional: `xlsxwriter` (Excel export), `django-crispy-forms` (popup editor layout).
 
-Adding the class sbfield ensures that the context menu is triggered
+**1. Install and migrate.** Until it is on PyPI:
 
-Adding the shrinkable class to indicate the field that will shrink when shoved
-
-example:
-
-```
-from shoveboxlist.forms import ShoveBox
-from shoveboxlist.widgets import  LevelSlider, Reference, TypeSwitch,Select, SbTextInput, SbNumberInput, SbSelect, SbFormulaInput, SbShrinkableTextInput
-
-...
-
-class PackageBomForm(ShoveBox):
-
-
-    # Add calculated field (using django-calculation) if applicable        
-    amount = CalcDecimalField( widget= SbFormulaInput ('quantity*unit_price') )
-    amount.widget.attrs['visibility']='100'
-    amount.widget.attrs['style']='width:10ch' 
-    amount.widget.attrs['class']='sbformulafield'
-
-
-    class Meta:
-        model = Bom
-
-        fields = ['level',	'recordtype','ref', 'article', 'description', 'unit_type','unit','quantity' ,'unit_price' ]
-
-        widgets = {
-         'level': LevelSlider(attrs={ 'class':'slider', 'oninput':'shove(this.parentNode,this)', 'min':0 , 'max':6 }) ,
-         'recordtype' : TypeSwitch(choices= Bom.RecordType.choices),
-         'ref': Reference(attrs={ 'class':'ref sbfield', 'size':'8','visibility':'110' , }),
-         'description': SbShrinkableTextInput(attrs={ 'class':'shrinkable sbfield','visibility':'111',}),
-         'article' : SbTextInput(attrs={ 'class':'sbfield','visibility':'100','size':'6',}),
-         'unit_type': SbSelect(attrs={ 'visibility':'100','class':'sbselectfield'}),
-         'unit':SbSelect(attrs={ 'class':'sbselectfield','visibility':'100',}),
-         'quantity':SbNumberInput(     attrs={  'class':'sbnumberfield','visibility':'100','step': '1','style': 'width:10ch',}),
-         'unit_price':SbNumberInput(     attrs={  'class':'sbnumberfield','visibility':'100','step': '1','style': 'width:10ch'}),
-          }
+```bash
+pip install "git+https://github.com/mrklbbrcht/django-shoveboxlist.git"
 ```
 
+Add `"shoveboxlist"` to `INSTALLED_APPS` and run `python manage.py migrate`. The app has three
+tables of its own: the clipboard and the settings of logged-in users, and the undo steps.
 
-## 5. Defining an Edit form:
+**2. The model.** Subclass `ShoveboxItem`; it adds `position`, `level`, `recordtype`,
+`collapsed` and `version`. Add a ForeignKey to the object that owns the list:
 
-Define an edit form that pops up when double clicking in the formset
-
-
-
-       PackageBomFormSet = inlineformset_factory(Package, Bom, form= PackageBomForm ,  formset=ShoveboxInlineFormSet,    extra=0, can_delete=True )
-
-## 6. Creating the update view
-
-Create an generic update view the usual way.
-Define a Formset with the help of the django inlineformset_factory and the shoveboxlist.forms.ShoveboxInlineFormSet:
-
-e.g.
-    PackageBomFormSet = inlineformset_factory(Package, Bom, form= PackageBomForm ,  formset=ShoveboxInlineFormSet,    extra=0, can_delete=True )
+```python
+from django.db import models
+from django.utils.translation import gettext_lazy as _
+from shoveboxlist.models import ShoveboxItem
 
 
+class QuoteLine(ShoveboxItem):
+    class RecordType(models.TextChoices):
+        N = "N", _("Price item")
+        T = "T", _("Title")
+        C = "C", _("Comment")
+
+    quote = models.ForeignKey("Quote", on_delete=models.CASCADE, related_name="lines")
+    recordtype = models.CharField(max_length=1, choices=RecordType.choices, default="N")
+    description = models.TextField(_("description"), blank=True, default="")
+    quantity = models.DecimalField(max_digits=9, decimal_places=2, default=0)
+    unit_price = models.DecimalField(max_digits=9, decimal_places=2, default=0)
+
+    @property
+    def amount(self):
+        return self.quantity * self.unit_price
+```
+
+**3. The list**, described in one class:
+
+```python
+from django.utils.translation import gettext_lazy as _
+from shoveboxlist import Column, Computed, ShoveboxConfig
+
+
+class QuoteLines(ShoveboxConfig):
+    model = QuoteLine
+    parent_field = "quote"
+    types = dict(QuoteLine.RecordType.choices)
+    columns = [
+        Column("description", shrinkable=True),                           # every record type
+        Column("quantity", label=_("Qty"), width="8ch", visible_for="N", hide_below="30rem"),
+        Column("unit_price", label=_("Price"), width="10ch", visible_for="N", hide_below="36rem"),
+        Computed("amount", label=_("Amount"), width="11ch", visible_for="N",
+                 subtotal=True, total=True),                              # sums on titles + total
+    ]
+```
+
+**4. URLs and template.**
+
+```python
+# urls.py
+path("quote/<int:parent_pk>/lines/", include(QuoteLines.urls())),
+```
+
+```django
+{% load shoveboxlist %}
+<head>{% shoveboxlist_media %}</head>
+<body>
+  {% shoveboxlist "quotelines" quote %}
+</body>
+```
+
+`{% shoveboxlist_media %}` loads the stylesheets, htmx 2 (from jsDelivr) and the script. In
+production, host htmx yourself and set `SHOVEBOXLIST_HTMX_URL`, or set it to `""` when your
+pages already load htmx. If you include the URLs inside an app namespace, tell the list:
+`url_namespace = "myapp:quotelines"`.
+
+## Configuration
+
+### `ShoveboxConfig`
+
+| Attribute | Default | Meaning |
+| --- | --- | --- |
+| `model`, `parent_field` | — | the record model and its ForeignKey to the owner of the list |
+| `columns` | `[]` | `Column` and `Computed` objects, left to right |
+| `types` | Item / Title / Comment | record types: key → label |
+| `max_level` | `6` | deepest level |
+| `numbering` | `dotted` | `f(path, item) -> str`; `path` is a tuple such as `(1, 2, 3)` |
+| `number_label`, `number_width` | `"#"`, `"9ch"` | the number column |
+| `indent` | `"1.5rem"` | one step of indentation |
+| `edit_form` | editable columns | ModelForm of the popup editor |
+| `dialog_template` | `shoveboxlist/dialog.html` | `shoveboxlist/dialog_crispy.html` for crispy-forms |
+| `print_template` | `shoveboxlist/print.html` | what *Print…* shows (a stub; see [Printing](#printing)) |
+| `default_preferences` | `{}` | settings a user starts with, e.g. `{"width": "custom", "custom_width": "1100"}` |
+| `url_namespace` | the class name in lower case | when the URLs are included in a namespace |
+| `name` | the class name in lower case | name in `{% shoveboxlist "<name>" … %}` |
+
+Hooks (class methods) to override: `has_permission(request, parent)` (may view),
+`can_edit(request, parent)` (read-only when False), `get_queryset(request, parent)`,
+`new_item(request, parent)` (defaults of inserted records), `copy_item(item, parent)` (also copy
+related objects), `environment_theme(request)`, `client_messages()` (texts of the script).
+
+### `Column(name, …)` and `Computed(name, func=None, …)`
+
+| Option | Meaning |
+| --- | --- |
+| `label` | column title (default: the field's `verbose_name`); use `gettext_lazy` |
+| `width` | CSS width, e.g. `"10ch"` |
+| `shrinkable` | takes the remaining width and absorbs the indentation; one per list |
+| `visible_for` | record types that show the column, e.g. `"NT"`; default all |
+| `hide_below` | fold the column away when the list is narrower, e.g. `"36rem"` |
+| `align`, `decimals` | right-aligned numbers by default; decimals from the field |
+| `show_value` | for choice fields: show the stored value instead of the label |
+| `editable` | `False` for a read-only column |
+| `subtotal`, `total` | branch sums on records with children; grand total in the footer |
+
+`Computed` takes a model property of the same name, or `func(item)`.
+
+### Settings (`settings.py`)
+
+| Setting | Meaning |
+| --- | --- |
+| `SHOVEBOXLIST_THEME` | `"bootstrap"`, one of your own themes, or `""` for the built-in look |
+| `SHOVEBOXLIST_THEMES` | names of your own themes, `static/shoveboxlist/themes/<name>.css` |
+| `SHOVEBOXLIST_HTMX_URL` | where htmx 2 comes from; `""` if your pages load it |
+
+## Working with the list
+
+Every change is saved immediately. Right-click (long-press on touch screens) for the menu.
+
+| Action | Mouse | Keyboard |
+| --- | --- | --- |
+| Edit a field | click and type; saved when you leave the field | Tab / Enter |
+| Shove (with what is under it) | drag the grip sideways | Alt+← / Alt+→ |
+| Shove only the record | Shift + drag | Shift+Alt+← / → |
+| Next record type | the round button | Alt+T |
+| Popup editor | double-click | Alt+Enter |
+| Move (with branch) | drag the number up or down | Alt+↑ / Alt+↓ |
+| Insert a record | menu | Insert (Shift+Insert: before) |
+| Select | Ctrl/⌘+click | Ctrl+A all, Escape none |
+| Copy / cut / paste | menu | Ctrl+C / Ctrl+X / Ctrl+V (Shift: before) |
+| Delete | menu | Delete |
+| Undo / redo | menu, or *Undo* in the message | Ctrl+Z / Ctrl+Y |
+| Collapse / expand | ▾ / ▸ at the number, menu | ← / → on a record |
+| Export to Excel | menu | |
+| Print | menu | |
+| Wider / narrower | drag the lower-right corner (width setting "adjustable") | |
+
+Clipboard keys and Delete act on records when a record has focus (click its number); while you
+type in a field they keep their usual meaning. Shift+right-click gives the browser's own menu.
+
+## Settings, themes and languages
+
+**Settings per user.** *Settings…* in the menu: width (as the page, the full window, or
+adjustable: drag the lower-right corner, and the width is remembered), height,
+density (normal, compact, touch: about 44 px targets for fingers), size of the column titles,
+long texts (keep the height of the records, or grow while editing), language, light or dark,
+theme. Each defaults to "as the environment". Stored per logged-in user, else in the session.
+
+**Themes.** Every colour, the font and the radius are CSS custom properties (`--sbl-bg`,
+`--sbl-row-T`, `--sbl-accent`, …; see the top of `shoveboxlist.css`). The built-in look is light,
+with ledger-green titles and an optional dark mode. With `SHOVEBOXLIST_THEME = "bootstrap"` the
+list takes Bootstrap 5.3's variables, so it follows any Bootswatch theme and
+`data-bs-theme="dark"`; titles take the theme's accent colour (`--sbl-title-accent`). Your own
+theme: a stylesheet scoped to `[data-sbl-theme="<name>"]`, listed in `SHOVEBOXLIST_THEMES`.
+
+**Languages.** All texts go through Django's translation system; English and Dutch are
+included. The list follows the active language, or the user's setting. The context menu is the
+template `shoveboxlist/menu.html`. Add a language with `django-admin makemessages -l <code>`
+in `src/shoveboxlist`.
+
+## Printing
+
+*Print…* in the menu opens a popup that, for now, only says that printing is not built in.
+That is deliberate: what a printout should look like (a quote with a letterhead, a bill of
+quantities with page totals, …) differs per project. Build it in one of these ways:
+
+- **Your own popup**: set `print_template` to a template of yours, for example with choices
+  (all records or the selection, with or without prices) and a button that opens your print
+  view. The template gets `parent` and `config`.
+- **A print view**: `shoveboxlist.export.export_rows(config, request, parent)` gives every
+  record (collapsed branches included) with its number, level, type and column values, and
+  the totals. Render those in a template with a print stylesheet and call `window.print()`,
+  or turn the HTML into a PDF (e.g. WeasyPrint).
+- **Replace the view**: subclass `shoveboxlist.views.PrintView` and put your class in the
+  URL patterns in place of `print/` (copy `ShoveboxConfig.urls()` into your subclass).
+
+The Excel export (*Export to Excel*) already gives a printable, grouped sheet.
+
+## How it works
+
+The server is the single source of truth. Each action is a small htmx request that saves at
+once and answers with HTML: a field edit refreshes only what derives from it (computed cells,
+subtotals, totals, the record's version) out of band, so focus stays where you type; a
+structural change returns the whole list, after which the script restores focus, selection
+and scroll position. The tree logic (numbering, the level rule, shoving, moving, fitting a
+pasted block, subtotals) is plain Python in `tree.py`, without Django. The script handles only
+what must react without a round trip: live shoving, selection, drag & drop, the context menu,
+keys, tooltips. Undo stores a snapshot of the lists involved before each change.
+
+| Endpoint (under the list's URL) | |
+| --- | --- |
+| `GET ""` | the whole list |
+| `POST <pk>/field/<name>/`, `<pk>/level/`, `<pk>/type/`, `<pk>/toggle/` | one record |
+| `GET/POST <pk>/edit/`, `settings/`; `POST settings/width/`; `GET print/` | popup editor, settings, dragged width, print |
+| `POST insert/`, `delete/`, `move/`, `clipboard/`, `paste/`, `toggle-all/`, `undo/`, `redo/` | structure |
+| `GET export/` | `.xlsx`, or `?format=csv` |
+
+## Development
+
+```bash
+python -m pytest tests/                  # the Django-free core (tree.py)
+cd demo && python manage.py test kitchen # the views, with the demo app
+```
+
+Layout: `src/shoveboxlist/` (the app), `demo/` (a project with the kitchen quote),
+`tests/` (core tests). Version 1 (inline formsets, Django + vanilla JavaScript) is the tag
+`v1` / the `v1` branch.
+
+## History
+
+The ShoveBoxList was designed by Mark Libbrecht and published in FoxTalk magazine, April 2001:
+[*"You Can Push it Around in Your… ShoveBoxList"*](https://github.com/mrklbbrcht/django-shoveboxlist/blob/master/shoveboxlist_user.md), first implemented
+in Visual FoxPro, then as a Django app with inline formsets (version 1, 2023), and now on htmx
+(version 2). [Watch version 1 in action](https://www.youtube.com/watch?v=BFx_OxTRm7U)
+(a video of the more powerful version 2 is being prepared).
+
+## Licence
+
+MIT — see [LICENSE](https://github.com/mrklbbrcht/django-shoveboxlist/blob/master/LICENSE). Copyright © 2001–2026 Mark Libbrecht.

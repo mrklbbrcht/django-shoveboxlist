@@ -1,0 +1,9 @@
+{% load i18n %}<form class="sbl-form" hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" novalidate>
+  <h2 class="sbl-form-title">{{ title }}</h2>
+  <input type="hidden" name="version" value="{{ version }}">
+  {{ form.as_div }}
+  <div class="sbl-form-buttons">
+    <button type="button" data-sbl-close>{% translate "Cancel" %}</button>
+    <button type="submit" class="sbl-primary">{% translate "Save" %}</button>
+  </div>
+</form>

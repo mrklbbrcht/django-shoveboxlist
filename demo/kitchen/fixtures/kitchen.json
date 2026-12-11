@@ -1,0 +1,672 @@
+[
+ {
+  "model": "kitchen.quote",
+  "pk": 1,
+  "fields": {
+   "description": "Kitchen"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 1,
+  "fields": {
+   "quote": 1,
+   "position": 10,
+   "level": 0,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "",
+   "description": "Materials",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 2,
+  "fields": {
+   "quote": 1,
+   "position": 20,
+   "level": 1,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "WOOD",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "5.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 3,
+  "fields": {
+   "quote": 1,
+   "position": 30,
+   "level": 2,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "BASES",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 4,
+  "fields": {
+   "quote": 1,
+   "position": 40,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "10514438",
+   "description": "ENHET Base cb f sink",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "80.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 5,
+  "fields": {
+   "quote": 1,
+   "position": 50,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "99514434",
+   "description": "ENHET Base cb w 3 drawers",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "124.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 6,
+  "fields": {
+   "quote": 1,
+   "position": 60,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "30514437",
+   "description": "ENHET Base cb w 3 drawers",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "145.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 7,
+  "fields": {
+   "quote": 1,
+   "position": 70,
+   "level": 2,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "DRAWERS",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 8,
+  "fields": {
+   "quote": 1,
+   "position": 80,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "80515359",
+   "description": "ENHET Drawer front",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "6.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 9,
+  "fields": {
+   "quote": 1,
+   "position": 90,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "60515360",
+   "description": "ENHET Drawer front",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "11.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 10,
+  "fields": {
+   "quote": 1,
+   "position": 100,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "00515363",
+   "description": "ENHET Drawer front",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "9.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 11,
+  "fields": {
+   "quote": 1,
+   "position": 110,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "00515364",
+   "description": "ENHET Drawer front",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "18.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 12,
+  "fields": {
+   "quote": 1,
+   "position": 120,
+   "level": 2,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "DOORS",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 13,
+  "fields": {
+   "quote": 1,
+   "position": 130,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "30515352",
+   "description": "ENHET Door",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "5.00",
+   "unit_price": "11.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 14,
+  "fields": {
+   "quote": 1,
+   "position": 140,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "50515558",
+   "description": "ENHET Door",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "13.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 15,
+  "fields": {
+   "quote": 1,
+   "position": 150,
+   "level": 2,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "WALLS",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 16,
+  "fields": {
+   "quote": 1,
+   "position": 160,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "80514487",
+   "description": "Wall cabinet",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "57.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 17,
+  "fields": {
+   "quote": 1,
+   "position": 170,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "30514442",
+   "description": "Wall cb w 2 shelves",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "63.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 18,
+  "fields": {
+   "quote": 1,
+   "position": 180,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "90514439",
+   "description": "Wall cb w 2 shelves",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "52.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 19,
+  "fields": {
+   "quote": 1,
+   "position": 190,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "50280828",
+   "description": "LILLTRÄSK Countertop",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "53.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 20,
+  "fields": {
+   "quote": 1,
+   "position": 200,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "00531235",
+   "description": "NYTTIG Filler piece f over the range micro",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "17.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 21,
+  "fields": {
+   "quote": 1,
+   "position": 210,
+   "level": 1,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "METAL",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 22,
+  "fields": {
+   "quote": 1,
+   "position": 220,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "80514437",
+   "description": "ENHET Legs f cabinet",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "6.00",
+   "unit_price": "8.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 23,
+  "fields": {
+   "quote": 1,
+   "position": 230,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "90514458",
+   "description": "ENHET Wall fr w shelves",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "59.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 24,
+  "fields": {
+   "quote": 1,
+   "position": 240,
+   "level": 1,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "PLUMBING",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 25,
+  "fields": {
+   "quote": 1,
+   "position": 250,
+   "level": 2,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "SINKS",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 26,
+  "fields": {
+   "quote": 1,
+   "position": 260,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "60324884",
+   "description": "VATTUDALEN Single bowl top mount sink",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "114.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 27,
+  "fields": {
+   "quote": 1,
+   "position": 270,
+   "level": 3,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "50325426",
+   "description": "LILLVIKEN Sink strainer with stopper",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "9.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 28,
+  "fields": {
+   "quote": 1,
+   "position": 280,
+   "level": 1,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "ACCESSORIES",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 29,
+  "fields": {
+   "quote": 1,
+   "position": 290,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "00336432",
+   "description": "GUBBAR Handle",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "3.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 30,
+  "fields": {
+   "quote": 1,
+   "position": 300,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "80336433",
+   "description": "GUBBARP Knob",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "2.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 31,
+  "fields": {
+   "quote": 1,
+   "position": 310,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "40514559",
+   "description": "Hanging shelf insert",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "10.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 32,
+  "fields": {
+   "quote": 1,
+   "position": 320,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "20514560",
+   "description": "Swivel shelf",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "13.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 33,
+  "fields": {
+   "quote": 1,
+   "position": 330,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "20514555",
+   "description": "Rail for hooks",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "5.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 34,
+  "fields": {
+   "quote": 1,
+   "position": 340,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "60465751",
+   "description": "Hook 2 pack",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "1.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 35,
+  "fields": {
+   "quote": 1,
+   "position": 350,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "30465757",
+   "description": "SKATTÅN Container",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "1.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 36,
+  "fields": {
+   "quote": 1,
+   "position": 360,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "70442392",
+   "description": "GLYPEN Kitchen faucet",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "1.00",
+   "unit_price": "67.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 37,
+  "fields": {
+   "quote": 1,
+   "position": 370,
+   "level": 1,
+   "recordtype": "T",
+   "collapsed": false,
+   "article": "art",
+   "description": "LABOUR",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 38,
+  "fields": {
+   "quote": 1,
+   "position": 380,
+   "level": 2,
+   "recordtype": "N",
+   "collapsed": false,
+   "article": "000001",
+   "description": "ASSEMBLING",
+   "unit_type": "FQ",
+   "unit": 4,
+   "quantity": "10.00",
+   "unit_price": "50.00"
+  }
+ },
+ {
+  "model": "kitchen.quoteline",
+  "pk": 39,
+  "fields": {
+   "quote": 1,
+   "position": 390,
+   "level": 0,
+   "recordtype": "C",
+   "collapsed": false,
+   "article": "",
+   "description": "All prices are without value added tax.",
+   "unit_type": "FQ",
+   "unit": 1,
+   "quantity": "0.00",
+   "unit_price": "0.00"
+  }
+ }
+]

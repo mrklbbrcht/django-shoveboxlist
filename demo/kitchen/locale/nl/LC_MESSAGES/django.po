@@ -1,0 +1,60 @@
+# Dutch translation of django-shoveboxlist.
+msgid ""
+msgstr ""
+"Project-Id-Version: shoveboxlist demo\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Price item"
+msgstr "Prijspost"
+
+msgid "Title"
+msgstr "Titel"
+
+msgid "Comment"
+msgstr "Commentaar"
+
+msgid "Lump sum"
+msgstr "Forfait"
+
+msgid "Fixed quantity"
+msgstr "Forfaitaire hoeveelheid"
+
+msgid "Estimated quantity"
+msgstr "Vermoedelijke hoeveelheid"
+
+msgid "pc"
+msgstr "st"
+
+msgid "m"
+msgstr "m"
+
+msgid "m²"
+msgstr "m²"
+
+msgid "hour"
+msgstr "uur"
+
+msgid "price item"
+msgstr "prijspost"
+
+msgid "Article"
+msgstr "Artikel"
+
+msgid "Type"
+msgstr "Soort"
+
+msgid "Unit"
+msgstr "Eenheid"
+
+msgid "Qty"
+msgstr "Aantal"
+
+msgid "Price"
+msgstr "Prijs"
+
+msgid "Amount"
+msgstr "Bedrag"

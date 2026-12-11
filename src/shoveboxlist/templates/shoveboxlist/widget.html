@@ -1,0 +1,44 @@
+{% load i18n %}<div class="sbl{% if editing %} is-editing{% endif %}{% if prefs.density %} is-{{ prefs.density }}{% endif %}{% if prefs.header_size %} head-{{ prefs.header_size }}{% endif %}{% if prefs.width == "full" %} is-full{% elif prefs.width == "custom" %} is-adjustable{% endif %}{% if prefs.text_editing == "grow" %} text-grow{% endif %}"
+     {% if prefs.theme %}data-sbl-theme="{{ prefs.theme }}"{% endif %}
+     {% if prefs.mode %}data-sbl-mode="{{ prefs.mode }}"{% if prefs.theme == "bootstrap" %} data-bs-theme="{{ prefs.mode }}"{% endif %}{% endif %} id="{{ dom_id }}" role="treegrid"
+     aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
+     data-sbl data-url="{{ urls.list }}" data-max-level="{{ max_level }}"
+     data-clipboard="{{ clipboard.op|default:'' }}" data-clipboard-count="{{ clipboard.pks|length|default:0 }}"
+     {% if select_pks %}data-select="{{ select_pks|join:',' }}"{% endif %}
+     {% if deleted is not None %}data-deleted="{{ deleted }}"{% endif %}
+     {% if message %}data-message="{{ message }}"{% endif %}
+     {% if live_numbering %}data-numbering="dotted"{% endif %}
+     hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+     style="--sbl-max-level: {{ max_level }};{% if indent %} --sbl-indent-base: {{ indent }};{% endif %}{% if prefs.height %} --sbl-max-height: {{ prefs.height }};{% endif %}{% if prefs.width == "custom" and prefs.custom_width %} width: {{ prefs.custom_width }}px;{% endif %}">
+  <style>
+    #{{ dom_id }} :is(.sbl-head, .sbl-row, .sbl-foot) { --sbl-cols: {{ grid }}; }
+    {% for column in folding %}@container (max-width: {{ column.hide_below }}) {
+      #{{ dom_id }} :is(.sbl-head, .sbl-row, .sbl-foot) { --sbl-col-{{ column.name }}: 0px; }
+      #{{ dom_id }} .col-{{ column.name }} { visibility: hidden; padding: 0; }
+    }
+    {% endfor %}
+  </style>
+  <div class="sbl-head" role="row">
+    <div class="sbl-grip" role="columnheader"><span class="sbl-sr">{% translate "Level" %}</span></div>
+    <div class="sbl-typecell" role="columnheader"><span class="sbl-sr">{% translate "Record type" %}</span></div>
+    <div class="sbl-num" role="columnheader">{{ number_label }}</div>
+    {% for column in columns %}<div class="sbl-cell {{ column.css }}" role="columnheader">{{ column.label }}</div>
+    {% endfor %}
+  </div>
+  <div class="sbl-body" role="rowgroup">
+    {% for row in rows %}{% include "shoveboxlist/row.html" %}
+    {% empty %}<div class="sbl-empty">{% translate "No records yet. Right-click or press Insert to add one." %}</div>
+    {% endfor %}
+  </div>
+  {% if has_totals %}
+  <div class="sbl-foot" role="row">
+    <div class="sbl-grip" role="gridcell"></div>
+    <div class="sbl-typecell" role="gridcell"></div>
+    <div class="sbl-num" role="gridcell"></div>
+    {% for cell in footer %}{% include "shoveboxlist/cell.html" %}
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if editing %}<template class="sbl-menu-template">{% include "shoveboxlist/menu.html" %}</template>
+  {{ client_messages|json_script:messages_id }}{% endif %}
+</div>

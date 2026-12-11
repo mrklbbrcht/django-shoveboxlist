@@ -1,0 +1,55 @@
+{% load i18n shoveboxlist %}<!doctype html>
+{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}"{% if dark %} data-bs-theme="dark"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ quote }} · shoveboxlist demo</title>
+  {% if bootstrap_css %}<link rel="stylesheet" href="{{ bootstrap_css }}">{% endif %}
+  {% shoveboxlist_media %}
+  <style>
+    body { font-family: system-ui, sans-serif; margin: clamp(0.5rem, 3vw, 2rem); }
+    header { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; margin-bottom: 0.8rem; }
+    h1 { font-size: 1.3rem; margin: 0; }
+    header form { display: inline-flex; gap: 0.4rem; align-items: center; margin: 0; }
+    .hint { opacity: 0.7; font-size: 0.9rem; }
+    .demo-list .sbl { --sbl-max-height: 75vh; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>{{ quote }}</h1>
+    {% for q in quotes %}{% if q != quote %}<a href="{{ q.get_absolute_url }}">{{ q }}</a>{% endif %}{% endfor %}
+    <a href="{% url 'admin:kitchen_quote_change' quote.pk %}">admin</a>
+
+    <form method="get">
+      <label for="theme">Page theme</label>
+      <select id="theme" name="theme" onchange="this.form.submit()">
+        <option value="">none (built-in look)</option>
+        {% for name in themes %}<option value="{{ name }}"{% if name == theme %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      <label><input type="checkbox" name="dark" value="1" onchange="this.form.submit()"{% if dark %} checked{% endif %}> dark</label>
+    </form>
+
+    <form action="{% url 'set_language' %}" method="post">{% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.get_full_path }}">
+      <select name="language" onchange="this.form.submit()" aria-label="Language">
+        {% get_available_languages as languages %}
+        {% for code, name in languages %}<option value="{{ code }}"{% if code == LANGUAGE_CODE %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </form>
+
+    <span class="hint">{% if user.is_authenticated %}logged in as {{ user }}{% else %}<a href="{% url 'admin:login' %}?next={{ request.get_full_path|urlencode }}">log in</a> to share the clipboard between browsers{% endif %}</span>
+  </header>
+  <p class="hint">
+    Every change is saved immediately. Right-click for the menu ·
+    shove with the grip or Alt+←/→ (Shift: without children) · drag the number to move ·
+    double-click or Alt+Enter: popup editor · Ctrl+Z: undo · menu → Settings: height, density,
+    language, light/dark and theme of the list ·
+    drag the lower-right corner to narrow the list.
+  </p>
+  <div class="demo-list">
+    {% shoveboxlist "quotelines" quote %}
+  </div>
+</body>
+</html>

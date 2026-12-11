@@ -1,0 +1,446 @@
+/* django-shoveboxlist 2 — layout and looks. No JavaScript needed for any of it.
+ *
+ * Theming: every colour, the font and the radius are custom properties (--sbl-*)
+ * set on the selector below. Override them in your own CSS, or load
+ * themes/bootstrap.css after this file to follow Bootstrap 5.3 / Bootswatch
+ * (light and dark). The menu, popup and messages live outside the list, so they
+ * carry the same properties.
+ */
+
+.sbl,
+.sbl-menu,
+.sbl-dialog,
+.sbl-toast,
+.sbl-tip {
+  /* surface */
+  --sbl-bg: #fff;
+  --sbl-fg: #1d1d1d;
+  --sbl-muted: #666;
+  --sbl-border: #b9b9b9;
+  --sbl-head-bg: #f5f5f4;
+  --sbl-head-fg: #555;
+  /* records, per type (the 2001 ledger colours) */
+  --sbl-row-N: #ebebeb;            /* price item: grey */
+  --sbl-row-T: rgb(207, 224, 210); /* title: ledger green */
+  --sbl-row-C: #f3e6d8;            /* comment */
+  --sbl-fg-C: #9b2c1f;
+  --sbl-type-N: #f2f2f2;
+  --sbl-type-T: #3f8a52;
+  --sbl-type-C: #b5473a;
+  /* states */
+  --sbl-accent: #3d8bd9;           /* focus, drop line, primary button */
+  --sbl-accent-fg: #fff;
+  --sbl-selected: #cce4fb;
+  --sbl-danger: #b3261e;
+  --sbl-danger-bg: #fdecea;
+  /* the grip: a 2x2 checker, as in the JS demo */
+  --sbl-grip-1: #808080;
+  --sbl-grip-2: #a9a9a9;
+  --sbl-grip-3: #d3d3d3;
+  --sbl-grip-4: #fff;
+  --sbl-grip-edge: #7a7a7a;
+  /* menu, popup, messages */
+  --sbl-menu-bg: #fff;
+  --sbl-menu-hover: #eaf3fc;
+  --sbl-toast-bg: #333;
+  --sbl-toast-fg: #fff;
+  --sbl-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  /* type and shape */
+  --sbl-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sbl-font-size: 14px;
+  --sbl-radius: 6px;
+  --sbl-radius-sm: 3px;
+}
+
+.sbl {
+  --sbl-indent: var(--sbl-indent-base, 1.5rem);
+  --sbl-row-h: 1.85rem;
+  --sbl-grip-w: var(--sbl-row-h);      /* a square grip */
+  --sbl-type-w: 1.8rem;
+  --sbl-type-size: 1.3rem;
+  --sbl-gap: 2px;
+
+  font: var(--sbl-font-size)/1.35 var(--sbl-font);
+  color: var(--sbl-fg);
+  border: 1px solid var(--sbl-border);
+  border-radius: var(--sbl-radius);
+  background: var(--sbl-bg);
+  overflow: hidden auto;       /* vertical scrolling only, never horizontal */
+  max-height: var(--sbl-max-height, none);
+  container-type: inline-size; /* columns with hide_below fold away on narrow lists */
+}
+.sbl.is-full { max-width: none; box-sizing: border-box; }
+.sbl.is-adjustable { resize: horizontal; max-width: 100%; min-width: min(16rem, 100%); box-sizing: border-box; }
+.sbl-print p { margin: 0 0 0.8rem; max-width: 34rem; }
+.sbl-print a { color: var(--sbl-accent); }   /* width and position: see fitWidth() */
+.sbl.head-small { --sbl-head-size: 0.85em; }
+.sbl.head-large { --sbl-head-size: 1.15em; }
+
+/* ---- dark mode of the built-in theme: only when the user chooses it (default: light) ---- */
+:is(.sbl, .sbl-menu, .sbl-dialog, .sbl-toast)[data-sbl-mode="dark"]:not([data-sbl-theme]) {
+  --sbl-bg: #1e2023; --sbl-fg: #e4e4e4; --sbl-muted: #a0a4a8; --sbl-border: #45494e;
+  --sbl-head-bg: #26292d; --sbl-head-fg: #b8bcc0;
+  --sbl-row-N: #2d3035; --sbl-row-T: #2f4535; --sbl-row-C: #3b3127; --sbl-fg-C: #f0a497;
+  --sbl-type-N: #6b7179; --sbl-type-shadow: rgba(0, 0, 0, 0.45); --sbl-type-T: #4f9a63; --sbl-type-C: #c4594b;
+  --sbl-accent: #5aa2ea; --sbl-selected: #1f3b5c; --sbl-danger: #f08078; --sbl-danger-bg: #3d1f1d;
+  --sbl-grip-1: #6c7076; --sbl-grip-2: #555a60; --sbl-grip-3: #44484d; --sbl-grip-4: #2b2e32; --sbl-grip-edge: #1a1c1f;
+  --sbl-menu-bg: #2a2d31; --sbl-menu-hover: #34495e; --sbl-toast-bg: #e4e4e4; --sbl-toast-fg: #111;
+  color-scheme: dark;
+}
+/* ---- density (user setting): compact, or touch for tablets and smartphones ---- */
+.sbl.is-compact { --sbl-row-h: 1.55rem; --sbl-indent: calc(var(--sbl-indent-base, 1.5rem) * 0.8); --sbl-font-size: 13px; --sbl-type-w: 1.5rem; --sbl-type-size: 1.1rem; }
+.sbl.is-touch { --sbl-row-h: 2.75rem; --sbl-indent: calc(var(--sbl-indent-base, 1.5rem) * 1.4); --sbl-font-size: 16px; --sbl-type-w: 2.6rem; --sbl-type-size: 2rem; --sbl-gap: 3px; }
+.sbl.is-touch .sbl-input { padding: 0.45rem 0.35rem; }
+.sbl-menu.is-touch button { padding: 0.75rem 0.9rem; }
+.sbl-menu.is-touch { font-size: 16px; }
+.sbl-dialog.is-touch { font-size: 16px; }
+.sbl-dialog.is-touch .sbl-form :is(input, select, button) { min-height: 2.75rem; }
+
+/* ---- narrow lists (smartphones): smaller steps and number column ----
+   (columns with hide_below fold away by their own container queries) */
+@container (max-width: 34rem) {
+  :is(.sbl-head, .sbl-row, .sbl-foot) {
+    --sbl-indent: calc(var(--sbl-indent-base, 1.5rem) * 0.75);
+    --sbl-num-w: 7.5ch;
+  }
+}
+
+/* Every row is its own grid. The first track is the indentation; the shrinkable
+   column (minmax(..., 1fr)) absorbs it, so all columns right of it stay aligned. */
+.sbl-head,
+.sbl-row,
+.sbl-foot {
+  display: grid;
+  grid-template-columns: calc(var(--level, 0) * var(--sbl-indent)) var(--sbl-cols);
+  align-items: center;
+  min-height: var(--sbl-row-h);
+}
+
+.sbl-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;            /* above the grips (z-index 1) while scrolling */
+  background: var(--sbl-head-bg);
+  border-bottom: 1px solid var(--sbl-border);
+  font-weight: 600;
+  font-size: var(--sbl-head-size, 1em);   /* as large as the titles; a setting */
+  color: var(--sbl-head-fg);
+}
+
+.sbl-body {
+  display: grid;
+  gap: var(--sbl-gap);
+  padding: var(--sbl-gap);
+}
+
+/* A record is coloured from its grip on: the indentation to the left of the grip
+   keeps the background of the list, so the levels read as steps. */
+.sbl-row {
+  --sbl-row-base: var(--sbl-row-N);
+  --sbl-row-bg: var(--sbl-row-base);
+  position: relative;
+  background: linear-gradient(to right,
+    transparent calc(var(--level, 0) * var(--sbl-indent)),
+    var(--sbl-row-bg) 0);
+}
+.sbl-row[data-type="T"] { --sbl-row-base: var(--sbl-row-T); font-weight: 600; }
+.sbl-row[data-type="C"] { --sbl-row-base: var(--sbl-row-C); color: var(--sbl-fg-C); font-style: italic; }
+.sbl-row:focus { outline: none; }
+.sbl-row:focus-within { --sbl-row-bg: color-mix(in srgb, var(--sbl-row-base), var(--sbl-accent) 10%); }
+.sbl-row.is-selected { --sbl-row-bg: var(--sbl-selected); }
+
+.sbl-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--sbl-head-bg);
+  border-top: 1px solid var(--sbl-border);
+  font-weight: 700;
+}
+
+/* The grip: as tall as the record, a checker pattern as in the JS demo. */
+.sbl-grip { grid-column-start: 2; align-self: center; }
+.sbl-row {
+  --sbl-grip-pattern: conic-gradient(from 45deg,
+    var(--sbl-grip-1) 0 90deg, var(--sbl-grip-2) 0 180deg,
+    var(--sbl-grip-3) 0 270deg, var(--sbl-grip-4) 0) 0 0 / 6px 6px;
+}
+/* (separate rules: one unknown vendor pseudo-element would void a whole selector list) */
+.sbl-row .sbl-grip { height: var(--sbl-row-h); background: var(--sbl-grip-pattern); box-shadow: inset 0 0 0 1px var(--sbl-grip-edge); }
+.sbl-shove::-webkit-slider-thumb { background: var(--sbl-grip-pattern); box-shadow: inset 0 0 0 1px var(--sbl-grip-edge); }
+.sbl-shove::-moz-range-thumb { background: var(--sbl-grip-pattern); box-shadow: inset 0 0 0 1px var(--sbl-grip-edge); }
+
+.sbl-num,
+.sbl-cell {
+  min-width: 0;
+  padding: 0 0.45rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;   /* the shrinkable field: full text in its title tooltip */
+}
+.sbl-num { font-variant-numeric: tabular-nums; }
+.sbl-twisty { display: inline-block; width: 1.25em; padding: 0; border: 0; background: none; color: var(--sbl-muted); font: inherit; font-size: 1.3em; line-height: 1; vertical-align: -0.08em; }
+button.sbl-twisty { cursor: pointer; border-radius: var(--sbl-radius-sm); }
+button.sbl-twisty:hover { background: color-mix(in srgb, currentColor 12%, transparent); color: var(--sbl-fg); }
+
+.is-end { text-align: right; font-variant-numeric: tabular-nums; }
+.is-subtotal { font-weight: 700; }
+.sbl-cell.is-hidden { visibility: hidden; }
+
+/* ---- record type button: a small 3D push button ---- */
+.sbl-typecell { display: grid; place-items: center; }
+.sbl-type {
+  --sbl-type-bg: var(--sbl-type-N);
+  display: grid;
+  place-items: center;
+  width: var(--sbl-type-size);
+  height: var(--sbl-type-size);
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--sbl-type-bg) 55%, #000);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0) 45%),
+    linear-gradient(to bottom, color-mix(in srgb, var(--sbl-type-bg) 75%, #fff), var(--sbl-type-bg) 55%,
+                    color-mix(in srgb, var(--sbl-type-bg) 78%, #000));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 1px rgba(0, 0, 0, 0.2),
+              0 1px 2px rgba(0, 0, 0, 0.35);
+  color: var(--sbl-fg);
+  font: 700 calc(var(--sbl-type-size) * 0.5)/1 var(--sbl-font);
+  font-style: normal;
+  text-shadow: 0 1px 0 var(--sbl-type-shadow, rgba(255, 255, 255, 0.6));
+}
+button.sbl-type { cursor: pointer; transition: transform 0.05s; }
+button.sbl-type:hover { filter: brightness(1.05); }
+button.sbl-type:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.35);
+}
+.sbl-row[data-type="T"] .sbl-type,
+.sbl-row[data-type="C"] .sbl-type { color: #fff; text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.35); }
+.sbl-row[data-type="T"] .sbl-type { --sbl-type-bg: var(--sbl-type-T); }
+.sbl-row[data-type="C"] .sbl-type { --sbl-type-bg: var(--sbl-type-C); }
+
+/* ---- the grip while editing: an <input type=range> laid over the indentation ----
+   Track width = max_level x indent + grip width, so the thumb sits exactly on
+   the grip cell for every level. Only the thumb takes the pointer. */
+.is-editing .sbl-row .sbl-grip { background: none; box-shadow: none; }
+.sbl-shove {
+  position: absolute;
+  top: 50%;                 /* one record high and vertically centred, so the grip */
+  left: 0;                  /* stays in place when a record grows while editing */
+  transform: translateY(-50%);
+  z-index: 1;
+  width: calc(var(--sbl-max-level) * var(--sbl-indent) + var(--sbl-grip-w));
+  height: var(--sbl-row-h);
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.sbl-shove::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+.sbl-shove::-moz-range-track { height: 100%; background: transparent; }
+.sbl-shove::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: var(--sbl-grip-w);
+  height: var(--sbl-row-h);
+  margin-top: 0;
+  border-radius: 0;
+  cursor: ew-resize;
+}
+.sbl-shove::-moz-range-thumb {
+  pointer-events: auto;
+  width: var(--sbl-grip-w);
+  height: var(--sbl-row-h);
+  border: 0;
+  border-radius: 0;
+  cursor: ew-resize;
+}
+.sbl-shove:focus { outline: none; }
+.sbl-shove:focus-visible::-webkit-slider-thumb { box-shadow: inset 0 0 0 2px var(--sbl-accent); }
+.sbl-shove:focus-visible::-moz-range-thumb { box-shadow: inset 0 0 0 2px var(--sbl-accent); }
+
+/* ---- inputs in cells: look like text until focused ---- */
+.sbl-input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0.15rem 0.2rem;
+  border: 1px solid transparent;
+  border-radius: var(--sbl-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-overflow: ellipsis;
+}
+.sbl-input:hover { border-color: color-mix(in srgb, currentColor 20%, transparent); }
+.sbl-input:focus { outline: none; border-color: var(--sbl-accent); background: var(--sbl-bg); }
+textarea.sbl-input {
+  display: block;
+  height: calc(1.2em + 0.3rem + 2px);    /* one line, like the other fields */
+  resize: none;
+  overflow: hidden;
+  white-space: pre;                       /* first line only while not editing */
+  line-height: 1.2;
+}
+/* Setting "long texts: grow while editing". Default: the record keeps its height;
+   the tooltip shows the whole text and the popup editor is a double-click away. */
+.sbl.text-grow textarea.sbl-input:focus {
+  position: relative;
+  z-index: 2;
+  height: auto;
+  min-height: calc(1.2em + 0.3rem + 2px);
+  field-sizing: content;                  /* grows with the text while editing (where supported) */
+  white-space: pre-wrap;
+  overflow: auto;
+  box-shadow: var(--sbl-shadow);
+}
+select.sbl-input { appearance: none; -webkit-appearance: none; cursor: pointer; }
+select.sbl-input option { background: var(--sbl-bg); color: var(--sbl-fg); }
+input.sbl-input[type="number"] { -moz-appearance: textfield; }
+input.sbl-input::-webkit-outer-spin-button,
+input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.sbl-cell:has(> .sbl-input) { padding: 0 0.2rem; overflow: visible; }
+.sbl-cell.has-error .sbl-input { border-color: var(--sbl-danger); background: var(--sbl-danger-bg); }
+
+/* ---- popup editor and messages ---- */
+.sbl-dialog {
+  min-width: min(28rem, 92vw);
+  padding: 1.25rem 1.5rem;
+  border: 0;
+  border-radius: var(--sbl-radius);
+  background: var(--sbl-menu-bg);
+  color: var(--sbl-fg);
+  box-shadow: var(--sbl-shadow);
+  font: var(--sbl-font-size)/1.4 var(--sbl-font);
+}
+.sbl-dialog::backdrop { background: rgba(0, 0, 0, 0.3); }
+.sbl-form-title { margin: 0 0 1rem; font-size: 1.1rem; }
+.sbl-form > div:not(.sbl-form-buttons) { display: grid; gap: 0.2rem; margin-bottom: 0.7rem; }
+.sbl-form input:not([type="hidden"]):not([type="checkbox"]),
+.sbl-form select,
+.sbl-form textarea {
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--sbl-border);
+  border-radius: var(--sbl-radius-sm);
+  background: var(--sbl-bg);
+  color: var(--sbl-fg);
+  font: inherit;
+}
+.sbl-form textarea { width: 100%; min-height: 4.5em; resize: vertical; box-sizing: border-box; }
+.sbl-form .errorlist { margin: 0; padding: 0; list-style: none; color: var(--sbl-danger); font-size: 0.9em; }
+.sbl-form-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
+.sbl-form-buttons button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--sbl-border);
+  border-radius: var(--sbl-radius-sm);
+  background: var(--sbl-bg);
+  color: var(--sbl-fg);
+  font: inherit;
+  cursor: pointer;
+}
+.sbl-form-buttons .sbl-primary { background: var(--sbl-accent); border-color: var(--sbl-accent); color: var(--sbl-accent-fg); }
+
+.sbl-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1000;
+  max-width: 24rem;
+  padding: 0.7rem 1rem;
+  border-radius: var(--sbl-radius);
+  background: var(--sbl-toast-bg);
+  color: var(--sbl-toast-fg);
+  font: var(--sbl-font-size)/1.4 var(--sbl-font);
+  box-shadow: var(--sbl-shadow);
+}
+.sbl-toast button {
+  margin-left: 0.8rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: var(--sbl-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---- vertical drag & drop: grab the number ---- */
+.is-editing .sbl-row .sbl-num { cursor: grab; user-select: none; touch-action: none; }
+.sbl-dragging, .sbl-dragging * { cursor: grabbing !important; user-select: none !important; }
+.sbl-row.is-moving { opacity: 0.45; }
+.sbl-row.drop-before { box-shadow: inset 0 3px 0 var(--sbl-accent); }
+.sbl-row.drop-after { box-shadow: inset 0 -3px 0 var(--sbl-accent); }
+.sbl-row.is-cut { opacity: 0.5; }
+
+/* ---- context menu ---- */
+.sbl-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 13rem;
+  padding: 0.25rem;
+  border: 1px solid var(--sbl-border);
+  border-radius: var(--sbl-radius);
+  background: var(--sbl-menu-bg);
+  box-shadow: var(--sbl-shadow);
+  font: calc(var(--sbl-font-size) - 1px)/1.3 var(--sbl-font);
+  color: var(--sbl-fg);
+}
+.sbl-menu[hidden] { display: none; }
+.sbl-menu hr { margin: 0.25rem 0.2rem; border: 0; border-top: 1px solid var(--sbl-border); opacity: 0.6; }
+.sbl-menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  border-radius: var(--sbl-radius-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sbl-menu button:hover:not(:disabled),
+.sbl-menu button:focus-visible { background: var(--sbl-menu-hover); outline: none; }
+.sbl-menu button:disabled { opacity: 0.45; cursor: default; }
+.sbl-menu kbd { padding: 0; background: none; color: var(--sbl-muted); font: inherit; font-size: 0.85em; box-shadow: none; }
+.sbl-menu .sbl-danger:not(:disabled) { color: var(--sbl-danger); }
+.sbl-sub { position: relative; }
+.sbl-submenu { position: absolute; top: -0.3rem; left: 100%; display: none; }
+.sbl-contextmenu.is-flipped .sbl-submenu { left: auto; right: 100%; }
+.sbl-sub:hover > .sbl-submenu,
+.sbl-sub:focus-within > .sbl-submenu { display: block; }
+.sbl-sub > button:disabled + .sbl-submenu { display: none; }
+
+.sbl-empty { padding: 1rem; color: var(--sbl-muted); }
+
+/* ---- tooltips: drawn by the page, so they follow the font size and the browser zoom ---- */
+.sbl-tip {
+  position: fixed;
+  z-index: 1100;
+  max-width: min(32rem, 90vw);
+  padding: 0.4em 0.65em;
+  border-radius: var(--sbl-radius-sm);
+  background: var(--sbl-toast-bg);
+  color: var(--sbl-toast-fg);
+  font: var(--sbl-font-size)/1.35 var(--sbl-font);
+  white-space: pre-line;
+  box-shadow: var(--sbl-shadow);
+  pointer-events: none;
+}
+.sbl-tip[hidden] { display: none; }
+
+.sbl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

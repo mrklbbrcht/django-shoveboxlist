@@ -1,0 +1,342 @@
+# Dutch translation of django-shoveboxlist.
+msgid ""
+msgstr ""
+"Project-Id-Version: django-shoveboxlist 2\n"
+"Language: nl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Cancel"
+msgstr "Annuleren"
+
+msgid "Save"
+msgstr "Bewaren"
+
+msgid "Insert record"
+msgstr "Record invoegen"
+
+msgctxt "key"
+msgid "Ins"
+msgstr "Ins"
+
+msgid "Insert record before"
+msgstr "Record invoegen ervoor"
+
+msgctxt "key"
+msgid "Shift+Ins"
+msgstr "Shift+Ins"
+
+msgid "Copy"
+msgstr "Kopiëren"
+
+msgid "Cut"
+msgstr "Knippen"
+
+msgid "Paste"
+msgstr "Plakken"
+
+msgid "Paste before"
+msgstr "Plakken ervoor"
+
+msgid "Paste after"
+msgstr "Plakken erna"
+
+msgid "Select"
+msgstr "Selecteren"
+
+msgid "Select all"
+msgstr "Alles selecteren"
+
+msgid "Invert selection"
+msgstr "Selectie omkeren"
+
+msgid "Select none"
+msgstr "Niets selecteren"
+
+msgctxt "key"
+msgid "Esc"
+msgstr "Esc"
+
+msgid "Collapse all"
+msgstr "Alles dichtklappen"
+
+msgid "Expand all"
+msgstr "Alles openklappen"
+
+msgid "Undo"
+msgstr "Ongedaan maken"
+
+msgid "Redo"
+msgstr "Opnieuw"
+
+msgid "Move up"
+msgstr "Omhoog"
+
+msgid "Move down"
+msgstr "Omlaag"
+
+msgid "Edit…"
+msgstr "Bewerken…"
+
+msgid "Export to Excel"
+msgstr "Exporteren naar Excel"
+
+msgid "Print…"
+msgstr "Afdrukken…"
+
+msgid "Settings…"
+msgstr "Instellingen…"
+
+msgid "Delete"
+msgstr "Verwijderen"
+
+msgctxt "key"
+msgid "Del"
+msgstr "Del"
+
+msgid "Close"
+msgstr "Sluiten"
+
+msgid "Printing is not built in yet. You can add a print function here: see the section “Printing” in the README of django-shoveboxlist."
+msgstr "Afdrukken is nog niet ingebouwd. U kan hier een afdrukfunctie implementeren: zie de sectie “Printing” in de README van django-shoveboxlist."
+
+msgid "Shove: drag, or Alt+←/→ (Shift: without what is under it)"
+msgstr "Shoven: slepen, of Alt+←/→ (Shift: zonder wat eronder hangt)"
+
+msgid "Expand"
+msgstr "Openklappen"
+
+msgid "Collapse"
+msgstr "Dichtklappen"
+
+#, python-format
+msgid "Level of %(number)s"
+msgstr "Niveau van %(number)s"
+
+#, python-format
+msgid "%(type)s (click or Alt+T to change)"
+msgstr "%(type)s (klik of Alt+T om te wijzigen)"
+
+msgid "Level"
+msgstr "Niveau"
+
+msgid "Record type"
+msgstr "Recordtype"
+
+msgid "No records yet. Right-click or press Insert to add one."
+msgstr "Nog geen records. Klik rechts of druk op Insert om er een toe te voegen."
+
+msgid "Item"
+msgstr "Post"
+
+msgid "Title"
+msgstr "Titel"
+
+msgid "Comment"
+msgstr "Commentaar"
+
+msgid "That record no longer exists."
+msgstr "Dat record bestaat niet meer."
+
+msgid "The clipboard is empty."
+msgstr "Het klembord is leeg."
+
+msgid "The records on the clipboard no longer exist."
+msgstr "De records op het klembord bestaan niet meer."
+
+msgid "Cannot paste records into themselves."
+msgstr "Records kunnen niet in zichzelf geplakt worden."
+
+msgid "{n} record(s) deleted."
+msgstr "{n} record(s) verwijderd."
+
+msgid "Delete this record? What is under it moves up one level."
+msgstr "Dit record verwijderen? Wat eronder hangt, schuift één niveau omhoog."
+
+msgid "Delete these {n} records? What is under them moves up one level."
+msgstr "Deze {n} records verwijderen? Wat eronder hangt, schuift één niveau omhoog."
+
+msgid "Copied: {n} record(s) with what is under them. Paste with Ctrl+V or the menu."
+msgstr "Gekopieerd: {n} record(s) met wat eronder hangt. Plak met Ctrl+V of via het menu."
+
+msgid "Cut: {n} record(s) with what is under them. Paste with Ctrl+V or the menu."
+msgstr "Geknipt: {n} record(s) met wat eronder hangt. Plak met Ctrl+V of via het menu."
+
+msgid "Changed by someone else. The list has been reloaded."
+msgstr "Gewijzigd door iemand anders. De lijst is opnieuw geladen."
+
+msgid "Could not save ({status})."
+msgstr "Bewaren mislukt ({status})."
+
+msgid "No connection: the change was not saved."
+msgstr "Geen verbinding: de wijziging is niet bewaard."
+
+msgid "This record was changed by someone else. The list has been reloaded."
+msgstr "Dit record is gewijzigd door iemand anders. De lijst is opnieuw geladen."
+
+#, python-format
+msgid "Edit %(field)s"
+msgstr "%(field)s wijzigen"
+
+msgid "Edit"
+msgstr "Wijzigen"
+
+msgid "Shove"
+msgstr "Shoven"
+
+msgid "The level must be a number."
+msgstr "Het niveau moet een getal zijn."
+
+msgid "Change record type"
+msgstr "Recordtype wijzigen"
+
+msgid "Unknown record type."
+msgstr "Onbekend recordtype."
+
+msgid "Edit record"
+msgstr "Record bewerken"
+
+msgid "Insert"
+msgstr "Invoegen"
+
+msgid "Nothing selected."
+msgstr "Niets geselecteerd."
+
+msgid "Move"
+msgstr "Verplaatsen"
+
+msgid "Records cannot be moved into their own branch."
+msgstr "Records kunnen niet in hun eigen tak verplaatst worden."
+
+msgid "Unknown clipboard operation."
+msgstr "Onbekende klembordbewerking."
+
+msgid "Cannot paste here."
+msgstr "Hier kan niet geplakt worden."
+
+#, python-format
+msgid "Redone: %(action)s"
+msgstr "Opnieuw gedaan: %(action)s"
+
+msgid "Redone"
+msgstr "Opnieuw gedaan"
+
+#, python-format
+msgid "Undone: %(action)s"
+msgstr "Ongedaan gemaakt: %(action)s"
+
+msgid "Undone"
+msgstr "Ongedaan gemaakt"
+
+msgid "Settings"
+msgstr "Instellingen"
+
+msgid "The width must be a number."
+msgstr "De breedte moet een getal zijn."
+
+msgid "Print"
+msgstr "Afdrukken"
+
+msgid "Nothing to undo."
+msgstr "Er is niets om ongedaan te maken."
+
+msgid "Nothing to redo."
+msgstr "Er is niets om opnieuw te doen."
+
+msgid "Not allowed."
+msgstr "Niet toegestaan."
+
+msgid "The list was changed since, so this can no longer be undone."
+msgstr "De lijst is intussen gewijzigd, dus dit kan niet meer ongedaan gemaakt worden."
+
+msgid "Automatic (the whole list)"
+msgstr "Automatisch (de hele lijst)"
+
+msgid "Half the window"
+msgstr "Half venster"
+
+msgid "Three quarters of the window"
+msgstr "Driekwart venster"
+
+msgid "Almost the whole window"
+msgstr "Bijna het hele venster"
+
+msgid "As the environment"
+msgstr "Zoals de omgeving"
+
+msgid "Light"
+msgstr "Licht"
+
+msgid "Dark"
+msgstr "Donker"
+
+msgid "As the page"
+msgstr "Zoals de pagina"
+
+msgid "Full width of the window"
+msgstr "Volledige breedte van het venster"
+
+msgid "Adjustable: drag the lower-right corner"
+msgstr "Aanpasbaar: sleep de hoek rechtsonder"
+
+msgid "Keep the height of the records"
+msgstr "Hoogte van de records behouden"
+
+msgid "Grow while editing"
+msgstr "Meegroeien tijdens het bewerken"
+
+msgid "As the records"
+msgstr "Zoals de records"
+
+msgid "Smaller"
+msgstr "Kleiner"
+
+msgid "Larger"
+msgstr "Groter"
+
+msgid "Normal"
+msgstr "Normaal"
+
+msgid "Compact"
+msgstr "Compact"
+
+msgid "Touch (tablet, smartphone)"
+msgstr "Aanraken (tablet, smartphone)"
+
+msgid "Built-in"
+msgstr "Ingebouwd"
+
+msgid "Bootstrap / Bootswatch"
+msgstr "Bootstrap / Bootswatch"
+
+msgid "Width of the list"
+msgstr "Breedte van de lijst"
+
+msgid "Height of the list"
+msgstr "Hoogte van de lijst"
+
+msgid "Density"
+msgstr "Dichtheid"
+
+msgid "Touch: larger records, grips and buttons; long-press opens the menu."
+msgstr "Aanraken: grotere records, grips en knoppen; lang drukken opent het menu."
+
+msgid "Size of the column titles"
+msgstr "Grootte van de kolomtitels"
+
+msgid "Long texts in the list"
+msgstr "Lange teksten in de lijst"
+
+msgid "The tooltip shows the whole text; double-click a record for the popup editor."
+msgstr "De tooltip toont de volledige tekst; dubbelklik op een record voor de popup-editor."
+
+msgid "Language"
+msgstr "Taal"
+
+msgid "Light or dark"
+msgstr "Licht of donker"
+
+msgid "Theme"
+msgstr "Thema"
