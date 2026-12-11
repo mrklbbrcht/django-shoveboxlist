@@ -263,6 +263,12 @@ msgstr "Zoals de pagina"
 msgid "Full width of the window"
 msgstr "Volledige breedte van het venster"
 
+msgid "Keep the height of the records"
+msgstr "Hoogte van de records behouden"
+
+msgid "Grow while editing"
+msgstr "Meegroeien tijdens het bewerken"
+
 msgid "As the records"
 msgstr "Zoals de records"
 
@@ -301,6 +307,12 @@ msgstr "Aanraken: grotere records, grips en knoppen; lang drukken opent het menu
 
 msgid "Size of the column titles"
 msgstr "Grootte van de kolomtitels"
+
+msgid "Long texts in the list"
+msgstr "Lange teksten in de lijst"
+
+msgid "The tooltip shows the whole text; double-click a record for the popup editor."
+msgstr "De tooltip toont de volledige tekst; dubbelklik op een record voor de popup-editor."
 
 msgid "Language"
 msgstr "Taal"

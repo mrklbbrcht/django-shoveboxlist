@@ -25,6 +25,10 @@ WIDTHS = [
     ("", _("As the page")),
     ("full", _("Full width of the window")),
 ]
+TEXT_EDITING = [
+    ("", _("Keep the height of the records")),
+    ("grow", _("Grow while editing")),
+]
 HEADER_SIZES = [
     ("", _("As the records")),
     ("small", _("Smaller")),
@@ -54,6 +58,9 @@ class PreferencesForm(forms.Form):
     density = forms.ChoiceField(label=_("Density"), choices=DENSITIES, required=False,
                                 help_text=_("Touch: larger records, grips and buttons; long-press opens the menu."))
     header_size = forms.ChoiceField(label=_("Size of the column titles"), choices=HEADER_SIZES, required=False)
+    text_editing = forms.ChoiceField(
+        label=_("Long texts in the list"), choices=TEXT_EDITING, required=False,
+        help_text=_("The tooltip shows the whole text; double-click a record for the popup editor."))
     language = forms.ChoiceField(label=_("Language"), choices=language_choices, required=False)
     mode = forms.ChoiceField(label=_("Light or dark"), choices=MODES, required=False)
     theme = forms.ChoiceField(label=_("Theme"), choices=theme_choices, required=False)

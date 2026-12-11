@@ -80,3 +80,5 @@ build/
 dist/
 .venv/
 demo/db.sqlite3
+*.bundle
+.pytest_cache/
