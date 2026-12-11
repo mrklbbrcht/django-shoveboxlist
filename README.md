@@ -155,7 +155,8 @@ focus and scroll position back.
 - **Narrow screens**: `Column(..., hide_below="36rem")` folds a column away when the list is
   narrower (CSS container queries), so the list fits a smartphone; on narrow lists the steps
   and the number column also get smaller.
-- **Popup editor**: `edit_form` is any ModelForm. For django-crispy-forms set
+- **Popup editor**: by default the record type and the editable columns, with a resizable
+  text area for the shrinkable column and long texts. `edit_form` is any ModelForm. For django-crispy-forms set
   `dialog_template = "shoveboxlist/dialog_crispy.html"` and give the form a `FormHelper` with
   `form_tag = False` (or none: then `|crispy` is used); or point `dialog_template` at your own.
 - **Editing**: every editable column is saved on its own (`modelform_factory` with that one field,
@@ -195,7 +196,8 @@ the header.
 
 ## Settings (per user)
 
-*Settings…* in the menu opens a popup with the height of the list, the size of the column
+*Settings…* in the menu opens a popup with the width (as the page, or the full width of the
+window, breaking out of the page's container), the height of the list, the size of the column
 titles, the density (normal,
 compact, or touch: larger records, grips and buttons, long-press opens the menu), the
 language, light/dark and the theme. Every setting defaults to "as the environment": the
@@ -219,7 +221,8 @@ SHOVEBOXLIST_THEME = "bootstrap"
 Which theme a list shows: the user's setting, else `SHOVEBOXLIST_THEME` (`"bootstrap"`, or empty
 for the built-in look, which also has a dark mode following the system). Your own theme: put
 `themes/<name>.css` in a `static/shoveboxlist/` folder of your project, scope its rules with
-`[data-sbl-theme="<name>"]` (see `themes/bootstrap.css`) and list it in `SHOVEBOXLIST_THEMES`
+`[data-sbl-theme="<name>"]` (see `themes/bootstrap.css`; there, titles take the theme's
+accent colour `--bs-primary`, changeable with `--sbl-title-accent`) and list it in `SHOVEBOXLIST_THEMES`
 so users can pick it. The demo has a theme picker with all Bootswatch themes and a dark switch.
 
 ## Design

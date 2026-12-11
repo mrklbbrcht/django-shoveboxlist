@@ -69,6 +69,7 @@
   max-height: var(--sbl-max-height, none);
   container-type: inline-size; /* columns with hide_below fold away on narrow lists */
 }
+.sbl.is-full { max-width: none; box-sizing: border-box; }   /* width and position: see fitWidth() */
 .sbl.head-small { --sbl-head-size: 0.85em; }
 .sbl.head-large { --sbl-head-size: 1.15em; }
 
@@ -318,6 +319,7 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
   color: var(--sbl-fg);
   font: inherit;
 }
+.sbl-form textarea { width: 100%; min-height: 4.5em; resize: vertical; box-sizing: border-box; }
 .sbl-form .errorlist { margin: 0; padding: 0; list-style: none; color: var(--sbl-danger); font-size: 0.9em; }
 .sbl-form-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
 .sbl-form-buttons button {

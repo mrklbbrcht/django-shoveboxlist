@@ -257,6 +257,12 @@ msgstr "Licht"
 msgid "Dark"
 msgstr "Donker"
 
+msgid "As the page"
+msgstr "Zoals de pagina"
+
+msgid "Full width of the window"
+msgstr "Volledige breedte van het venster"
+
 msgid "As the records"
 msgstr "Zoals de records"
 
@@ -280,6 +286,9 @@ msgstr "Ingebouwd"
 
 msgid "Bootstrap / Bootswatch"
 msgstr "Bootstrap / Bootswatch"
+
+msgid "Width of the list"
+msgstr "Breedte van de lijst"
 
 msgid "Height of the list"
 msgstr "Hoogte van de lijst"

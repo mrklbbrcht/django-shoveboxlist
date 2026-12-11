@@ -21,6 +21,10 @@ HEIGHTS = [
     ("90vh", _("Almost the whole window")),
 ]
 MODES = [("", _("As the environment")), ("light", _("Light")), ("dark", _("Dark"))]
+WIDTHS = [
+    ("", _("As the page")),
+    ("full", _("Full width of the window")),
+]
 HEADER_SIZES = [
     ("", _("As the records")),
     ("small", _("Smaller")),
@@ -45,6 +49,7 @@ def language_choices():
 
 
 class PreferencesForm(forms.Form):
+    width = forms.ChoiceField(label=_("Width of the list"), choices=WIDTHS, required=False)
     height = forms.ChoiceField(label=_("Height of the list"), choices=HEIGHTS, required=False)
     density = forms.ChoiceField(label=_("Density"), choices=DENSITIES, required=False,
                                 help_text=_("Touch: larger records, grips and buttons; long-press opens the menu."))

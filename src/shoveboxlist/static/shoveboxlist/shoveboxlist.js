@@ -692,6 +692,29 @@
     if (event.key === "Escape" && drag?.active) endDrag(false);
   });
 
+  // ================================================================ full width
+  // Setting "full width of the window": the list breaks out of its container,
+  // whatever the page layout, with a small margin to the window's edges.
+  const PAGE_GAP = 8;
+
+  function fitWidth(list) {
+    if (!list.classList.contains("is-full")) {
+      list.style.removeProperty("width");
+      list.style.removeProperty("margin-left");
+      return;
+    }
+    list.style.removeProperty("margin-left");
+    list.style.removeProperty("width");
+    const left = list.getBoundingClientRect().left;
+    const page = document.documentElement.clientWidth;
+    list.style.marginLeft = `${PAGE_GAP - left}px`;
+    list.style.width = `${page - 2 * PAGE_GAP}px`;
+  }
+  const fitAll = () => document.querySelectorAll(LIST).forEach(fitWidth);
+  document.addEventListener("DOMContentLoaded", fitAll);
+  document.addEventListener("htmx:afterSettle", fitAll);
+  window.addEventListener("resize", fitAll);
+
   // ================================================================ tooltips
   // The browser's own title tooltips are small and ignore the page zoom. Titles in
   // the list, its menu and popup are shown by the page instead, in the list's font.

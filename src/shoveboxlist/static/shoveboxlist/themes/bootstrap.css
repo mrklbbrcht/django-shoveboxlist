@@ -17,16 +17,19 @@
   --sbl-head-fg: var(--bs-secondary-color, #6c757d);
 
   --sbl-row-N: var(--bs-secondary-bg, #e9ecef);
-  --sbl-row-T: var(--bs-success-bg-subtle, rgb(207, 224, 210));
+  /* Titles in the theme's own accent (primary), mixed into the page background so it
+     works in light and dark; override --sbl-title-accent to use another colour. */
+  --sbl-title-accent: var(--bs-primary, #0d6efd);
+  --sbl-row-T: color-mix(in srgb, var(--sbl-title-accent) 20%, var(--bs-body-bg, #fff));
   --sbl-row-C: var(--bs-warning-bg-subtle, #fff3cd);
   --sbl-fg-C: var(--bs-danger-text-emphasis, #58151c);
   --sbl-type-N: var(--bs-body-bg, #fff);
-  --sbl-type-T: var(--bs-success, #198754);
+  --sbl-type-T: var(--sbl-title-accent);
   --sbl-type-C: var(--bs-danger, #dc3545);
 
   --sbl-accent: var(--bs-primary, #0d6efd);
   --sbl-accent-fg: #fff;
-  --sbl-selected: var(--bs-primary-bg-subtle, #cfe2ff);
+  --sbl-selected: color-mix(in srgb, var(--bs-info, #0dcaf0) 30%, var(--bs-body-bg, #fff));
   --sbl-danger: var(--bs-danger, #dc3545);
   --sbl-danger-bg: var(--bs-danger-bg-subtle, #f8d7da);
 

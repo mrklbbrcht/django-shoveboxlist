@@ -16,6 +16,7 @@
     /* Drag the lower-right corner: the description column shrinks, nothing scrolls sideways. */
     .resizable { resize: horizontal; overflow: hidden; width: min(70rem, 100%); min-width: min(20rem, 100%); max-width: 100%; }
     .resizable .sbl { --sbl-max-height: 75vh; }
+    .resizable:has(.sbl.is-full) { resize: none; overflow: visible; width: 100%; }
   </style>
 </head>
 <body>

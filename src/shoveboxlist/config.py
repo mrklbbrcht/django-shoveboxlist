@@ -345,10 +345,19 @@ class ShoveboxConfig:
 
     @classmethod
     def popup_form(cls) -> type[forms.ModelForm]:
+        """The popup editor's form: edit_form, or the record type plus the editable
+        columns, with a resizable text area for the shrinkable column and long texts."""
         if cls.edit_form is not None:
             return cls.edit_form
-        names = [cls.type_field] + [c.name for c in cls.editable_columns()]
-        return forms.modelform_factory(cls.model, fields=names)
+        columns = cls.editable_columns()
+        names = [cls.type_field] + [c.name for c in columns]
+        widgets = {
+            c.name: forms.Textarea(attrs={"rows": 3})
+            for c in columns
+            if isinstance(c.field, (models.CharField, models.TextField)) and not c.field.choices
+            and (c.shrinkable or isinstance(c.field, models.TextField) or (c.field.max_length or 0) >= 80)
+        }
+        return forms.modelform_factory(cls.model, fields=names, widgets=widgets)
 
     # --- writes ----------------------------------------------------------------
 

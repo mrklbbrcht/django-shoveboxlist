@@ -476,3 +476,12 @@ class LayoutTests(TestCase):
         url = reverse("kitchen:quotelines:settings", kwargs={"parent_pk": self.quote.pk})
         response = self.client.post(url, {"header_size": "large"})
         self.assertContains(response, "head-large")
+
+    def test_full_width_setting(self):
+        url = reverse("kitchen:quotelines:settings", kwargs={"parent_pk": self.quote.pk})
+        self.assertContains(self.client.post(url, {"width": "full"}), "is-full")
+
+    def test_popup_uses_a_text_area_for_the_description(self):
+        line = QuoteLine.objects.create(quote=self.quote, position=10, level=0, description="Door")
+        url = reverse("kitchen:quotelines:edit", kwargs={"parent_pk": self.quote.pk, "pk": line.pk})
+        self.assertContains(self.client.get(url), '<textarea name="description"')

@@ -1,4 +1,4 @@
-{% load i18n %}<div class="sbl{% if editing %} is-editing{% endif %}{% if prefs.density %} is-{{ prefs.density }}{% endif %}{% if prefs.header_size %} head-{{ prefs.header_size }}{% endif %}"
+{% load i18n %}<div class="sbl{% if editing %} is-editing{% endif %}{% if prefs.density %} is-{{ prefs.density }}{% endif %}{% if prefs.header_size %} head-{{ prefs.header_size }}{% endif %}{% if prefs.width == "full" %} is-full{% endif %}"
      {% if prefs.theme %}data-sbl-theme="{{ prefs.theme }}"{% endif %}
      {% if prefs.mode %}data-sbl-mode="{{ prefs.mode }}"{% if prefs.theme == "bootstrap" %} data-bs-theme="{{ prefs.mode }}"{% endif %}{% endif %} id="{{ dom_id }}" role="treegrid"
      aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
