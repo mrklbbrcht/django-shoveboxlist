@@ -1,29 +1,73 @@
-/* django-shoveboxlist 2 — layout and looks. No JavaScript needed for any of it. */
+/* django-shoveboxlist 2 — layout and looks. No JavaScript needed for any of it.
+ *
+ * Theming: every colour, the font and the radius are custom properties (--sbl-*)
+ * set on the selector below. Override them in your own CSS, or load
+ * themes/bootstrap.css after this file to follow Bootstrap 5.3 / Bootswatch
+ * (light and dark). The menu, popup and messages live outside the list, so they
+ * carry the same properties.
+ */
+
+.sbl,
+.sbl-menu,
+.sbl-dialog,
+.sbl-toast {
+  /* surface */
+  --sbl-bg: #fff;
+  --sbl-fg: #1d1d1d;
+  --sbl-muted: #666;
+  --sbl-border: #b9b9b9;
+  --sbl-head-bg: #f5f5f4;
+  --sbl-head-fg: #555;
+  /* records, per type (the 2001 ledger colours) */
+  --sbl-row-N: #ebebeb;            /* price item: grey */
+  --sbl-row-T: rgb(207, 224, 210); /* title: ledger green */
+  --sbl-row-C: #f3e6d8;            /* comment */
+  --sbl-fg-C: #9b2c1f;
+  --sbl-type-N: #fff;
+  --sbl-type-T: #3f8a52;
+  --sbl-type-C: #b5473a;
+  /* states */
+  --sbl-accent: #3d8bd9;           /* focus, drop line, primary button */
+  --sbl-accent-fg: #fff;
+  --sbl-selected: #cce4fb;
+  --sbl-danger: #b3261e;
+  --sbl-danger-bg: #fdecea;
+  /* the grip: a 2x2 checker, as in the JS demo */
+  --sbl-grip-1: #808080;
+  --sbl-grip-2: #a9a9a9;
+  --sbl-grip-3: #d3d3d3;
+  --sbl-grip-4: #fff;
+  --sbl-grip-edge: #7a7a7a;
+  /* menu, popup, messages */
+  --sbl-menu-bg: #fff;
+  --sbl-menu-hover: #eaf3fc;
+  --sbl-toast-bg: #333;
+  --sbl-toast-fg: #fff;
+  --sbl-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  /* type and shape */
+  --sbl-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sbl-font-size: 14px;
+  --sbl-radius: 6px;
+  --sbl-radius-sm: 3px;
+}
 
 .sbl {
   --sbl-indent: 1.5rem;
   --sbl-row-h: 1.85rem;
+  --sbl-grip-w: 1.25rem;
   --sbl-gap: 2px;
-  --sbl-border: #b9b9b9;
-  --sbl-head: #f5f5f4;
-  --sbl-N: #ebebeb;          /* price item  (grey,  as in 2001) */
-  --sbl-T: #cbebc2;          /* title       (green) */
-  --sbl-C: #efe1cf;          /* comment     */
-  --sbl-C-text: #9b2c1f;
-  --sbl-selected: #cce8ff;   /* selected    (blue)  */
-  --sbl-grip: #8d8d8d;
 
-  font: 14px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #1d1d1d;
+  font: var(--sbl-font-size)/1.35 var(--sbl-font);
+  color: var(--sbl-fg);
   border: 1px solid var(--sbl-border);
-  border-radius: 6px;
-  background: #fff;
+  border-radius: var(--sbl-radius);
+  background: var(--sbl-bg);
   overflow: hidden auto;       /* vertical scrolling only, never horizontal */
   max-height: var(--sbl-max-height, none);
 }
 
 /* Every row is its own grid. The first track is the indentation; the shrinkable
-   column (minmax(0, 1fr)) absorbs it, so all columns right of it stay aligned. */
+   column (minmax(..., 1fr)) absorbs it, so all columns right of it stay aligned. */
 .sbl-head,
 .sbl-row,
 .sbl-foot {
@@ -37,11 +81,11 @@
   position: sticky;
   top: 0;
   z-index: 3;            /* above the grips (z-index 1) while scrolling */
-  background: var(--sbl-head);
+  background: var(--sbl-head-bg);
   border-bottom: 1px solid var(--sbl-border);
   font-weight: 600;
   font-size: 0.85em;
-  color: #555;
+  color: var(--sbl-head-fg);
 }
 
 .sbl-body {
@@ -50,34 +94,42 @@
   padding: var(--sbl-gap);
 }
 
+/* A record is coloured from its grip on: the indentation to the left of the grip
+   keeps the background of the list, so the levels read as steps. */
 .sbl-row {
+  --sbl-row-base: var(--sbl-row-N);
+  --sbl-row-bg: var(--sbl-row-base);
   position: relative;
-  background: var(--sbl-N);
-  border-radius: 3px;
+  background: linear-gradient(to right,
+    transparent calc(var(--level, 0) * var(--sbl-indent)),
+    var(--sbl-row-bg) 0);
 }
+.sbl-row[data-type="T"] { --sbl-row-base: var(--sbl-row-T); font-weight: 600; }
+.sbl-row[data-type="C"] { --sbl-row-base: var(--sbl-row-C); color: var(--sbl-fg-C); font-style: italic; }
 .sbl-row:focus { outline: none; }
-.sbl-row:focus-within { box-shadow: inset 3px 0 0 #3d8bd9; }
-.sbl-row[data-type="T"] { background: var(--sbl-T); font-weight: 600; }
-.sbl-row[data-type="C"] { background: var(--sbl-C); color: var(--sbl-C-text); font-style: italic; }
-.sbl-row.is-selected { background: var(--sbl-selected); outline: 2px solid #3d8bd9; outline-offset: -2px; }
+.sbl-row:focus-within { --sbl-row-bg: color-mix(in srgb, var(--sbl-row-base), var(--sbl-accent) 10%); }
+.sbl-row.is-selected { --sbl-row-bg: var(--sbl-selected); }
 
 .sbl-foot {
   position: sticky;
   bottom: 0;
   z-index: 3;
-  background: var(--sbl-head);
+  background: var(--sbl-head-bg);
   border-top: 1px solid var(--sbl-border);
   font-weight: 700;
 }
 
-.sbl-grip { grid-column-start: 2; justify-self: center; }
-.sbl-row .sbl-grip {
-  width: 0.7rem;
-  height: 1.15rem;
-  border-radius: 2px;
-  background: var(--sbl-grip);
-  cursor: grab;
+/* The grip: as tall as the record, a checker pattern as in the JS demo. */
+.sbl-grip { grid-column-start: 2; align-self: stretch; }
+.sbl-row {
+  --sbl-grip-pattern: conic-gradient(from 45deg,
+    var(--sbl-grip-1) 0 90deg, var(--sbl-grip-2) 0 180deg,
+    var(--sbl-grip-3) 0 270deg, var(--sbl-grip-4) 0) 0 0 / 6px 6px;
 }
+/* (separate rules: one unknown vendor pseudo-element would void a whole selector list) */
+.sbl-row .sbl-grip { min-height: var(--sbl-row-h); background: var(--sbl-grip-pattern); box-shadow: inset 0 0 0 1px var(--sbl-grip-edge); }
+.sbl-shove::-webkit-slider-thumb { background: var(--sbl-grip-pattern); box-shadow: inset 0 0 0 1px var(--sbl-grip-edge); }
+.sbl-shove::-moz-range-thumb { background: var(--sbl-grip-pattern); box-shadow: inset 0 0 0 1px var(--sbl-grip-edge); }
 
 .sbl-num,
 .sbl-cell {
@@ -87,10 +139,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;   /* the shrinkable field: full text in its title tooltip */
 }
-.sbl-num { font-variant-numeric: tabular-nums; color: #444; }
-.sbl-twisty { display: inline-block; width: 1.1em; padding: 0; border: 0; background: none; color: #666; font: inherit; line-height: 1; }
-button.sbl-twisty { cursor: pointer; border-radius: 3px; }
-button.sbl-twisty:hover { background: rgba(0, 0, 0, 0.08); color: #222; }
+.sbl-num { font-variant-numeric: tabular-nums; }
+.sbl-twisty { display: inline-block; width: 1.1em; padding: 0; border: 0; background: none; color: var(--sbl-muted); font: inherit; line-height: 1; }
+button.sbl-twisty { cursor: pointer; border-radius: var(--sbl-radius-sm); }
+button.sbl-twisty:hover { background: color-mix(in srgb, currentColor 12%, transparent); color: var(--sbl-fg); }
 
 .is-end { text-align: right; font-variant-numeric: tabular-nums; }
 .is-subtotal { font-weight: 700; }
@@ -104,26 +156,26 @@ button.sbl-twisty:hover { background: rgba(0, 0, 0, 0.08); color: #222; }
   width: 1.25rem;
   height: 1.25rem;
   padding: 0;
-  border: 1px solid #8a8a8a;
+  border: 1px solid var(--sbl-muted);
   border-radius: 50%;
-  background: #fff;
-  color: #333;
-  font: 700 0.65rem/1 system-ui, sans-serif;
+  background: var(--sbl-type-N);
+  color: var(--sbl-fg);
+  font: 700 0.65rem/1 var(--sbl-font);
   font-style: normal;
 }
 button.sbl-type { cursor: pointer; }
-.sbl-row[data-type="T"] .sbl-type { background: #2e9e4f; border-color: #2e9e4f; color: #fff; }
-.sbl-row[data-type="C"] .sbl-type { background: #c0503f; border-color: #c0503f; color: #fff; }
+.sbl-row[data-type="T"] .sbl-type { background: var(--sbl-type-T); border-color: var(--sbl-type-T); color: #fff; }
+.sbl-row[data-type="C"] .sbl-type { background: var(--sbl-type-C); border-color: var(--sbl-type-C); color: #fff; }
 
-/* ---- the grip: an <input type=range> laid over the indentation ----
-   Track width = max_level x indent + grip width, so the thumb sits exactly
-   on the grip cell for every level. Only the thumb takes the pointer. */
-.is-editing .sbl-row .sbl-grip { background: none; }
+/* ---- the grip while editing: an <input type=range> laid over the indentation ----
+   Track width = max_level x indent + grip width, so the thumb sits exactly on
+   the grip cell for every level. Only the thumb takes the pointer. */
+.is-editing .sbl-row .sbl-grip { background: none; box-shadow: none; }
 .sbl-shove {
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 1;
-  width: calc(var(--sbl-max-level) * var(--sbl-indent) + 1.25rem);
+  width: calc(var(--sbl-max-level) * var(--sbl-indent) + var(--sbl-grip-w));
   height: 100%;
   margin: 0;
   padding: 0;
@@ -133,32 +185,28 @@ button.sbl-type { cursor: pointer; }
   pointer-events: none;
 }
 .sbl-shove::-webkit-slider-runnable-track { height: 100%; background: transparent; }
-.sbl-shove::-moz-range-track { background: transparent; }
+.sbl-shove::-moz-range-track { height: 100%; background: transparent; }
 .sbl-shove::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   pointer-events: auto;
-  width: 1.25rem;
-  height: 1.35rem;
-  margin-top: calc((var(--sbl-row-h) - 1.35rem) / 2);
-  border-radius: 2px;
+  width: var(--sbl-grip-w);
+  height: var(--sbl-row-h);
+  margin-top: 0;
+  border-radius: 0;
   cursor: ew-resize;
-  background: conic-gradient(from 45deg, gray 0 90deg, darkgray 0 180deg, lightgray 0 270deg, white 0) 0 0 / 6px 6px;
-  box-shadow: inset 0 0 0 1px #7a7a7a;
 }
 .sbl-shove::-moz-range-thumb {
   pointer-events: auto;
-  width: 1.25rem;
-  height: 1.35rem;
+  width: var(--sbl-grip-w);
+  height: var(--sbl-row-h);
   border: 0;
-  border-radius: 2px;
+  border-radius: 0;
   cursor: ew-resize;
-  background: conic-gradient(from 45deg, gray 0 90deg, darkgray 0 180deg, lightgray 0 270deg, white 0) 0 0 / 6px 6px;
-  box-shadow: inset 0 0 0 1px #7a7a7a;
 }
 .sbl-shove:focus { outline: none; }
-.sbl-shove:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #3d8bd9; }
-.sbl-shove:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px #3d8bd9; }
+.sbl-shove:focus-visible::-webkit-slider-thumb { box-shadow: inset 0 0 0 2px var(--sbl-accent); }
+.sbl-shove:focus-visible::-moz-range-thumb { box-shadow: inset 0 0 0 2px var(--sbl-accent); }
 
 /* ---- inputs in cells: look like text until focused ---- */
 .sbl-input {
@@ -167,52 +215,60 @@ button.sbl-type { cursor: pointer; }
   margin: 0;
   padding: 0.15rem 0.2rem;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: var(--sbl-radius-sm);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: inherit;
   text-overflow: ellipsis;
 }
-.sbl-input:hover { border-color: rgba(0, 0, 0, 0.15); }
-.sbl-input:focus { outline: none; border-color: #3d8bd9; background: #fff; }
+.sbl-input:hover { border-color: color-mix(in srgb, currentColor 20%, transparent); }
+.sbl-input:focus { outline: none; border-color: var(--sbl-accent); background: var(--sbl-bg); }
 select.sbl-input { appearance: none; -webkit-appearance: none; cursor: pointer; }
+select.sbl-input option { background: var(--sbl-bg); color: var(--sbl-fg); }
 input.sbl-input[type="number"] { -moz-appearance: textfield; }
 input.sbl-input::-webkit-outer-spin-button,
 input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .sbl-cell:has(> .sbl-input) { padding: 0 0.2rem; overflow: visible; }
-.sbl-cell.has-error .sbl-input { border-color: #c0392b; background: #fdecea; }
+.sbl-cell.has-error .sbl-input { border-color: var(--sbl-danger); background: var(--sbl-danger-bg); }
 
 /* ---- popup editor and messages ---- */
 .sbl-dialog {
   min-width: min(28rem, 92vw);
   padding: 1.25rem 1.5rem;
   border: 0;
-  border-radius: 8px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
-  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  border-radius: var(--sbl-radius);
+  background: var(--sbl-menu-bg);
+  color: var(--sbl-fg);
+  box-shadow: var(--sbl-shadow);
+  font: var(--sbl-font-size)/1.4 var(--sbl-font);
 }
 .sbl-dialog::backdrop { background: rgba(0, 0, 0, 0.3); }
 .sbl-form-title { margin: 0 0 1rem; font-size: 1.1rem; }
 .sbl-form > div:not(.sbl-form-buttons) { display: grid; gap: 0.2rem; margin-bottom: 0.7rem; }
 .sbl-form input:not([type="hidden"]):not([type="checkbox"]),
 .sbl-form select,
-.sbl-form textarea { padding: 0.35rem 0.45rem; border: 1px solid #bbb; border-radius: 4px; font: inherit; }
-.sbl-form .errorlist { margin: 0; padding: 0; list-style: none; color: #c0392b; font-size: 0.9em; }
+.sbl-form textarea {
+  padding: 0.35rem 0.45rem;
+  border: 1px solid var(--sbl-border);
+  border-radius: var(--sbl-radius-sm);
+  background: var(--sbl-bg);
+  color: var(--sbl-fg);
+  font: inherit;
+}
+.sbl-form .errorlist { margin: 0; padding: 0; list-style: none; color: var(--sbl-danger); font-size: 0.9em; }
 .sbl-form-buttons { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 1rem; }
-.sbl-form-buttons button { padding: 0.4rem 0.9rem; border: 1px solid #bbb; border-radius: 4px; background: #fff; font: inherit; cursor: pointer; }
-.sbl-form-buttons .sbl-primary { background: #3d8bd9; border-color: #3d8bd9; color: #fff; }
-
-.sbl-toast button {
-  margin-left: 0.8rem;
-  padding: 0.15rem 0.6rem;
-  border: 1px solid #888;
-  border-radius: 4px;
-  background: #444;
-  color: #fff;
+.sbl-form-buttons button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--sbl-border);
+  border-radius: var(--sbl-radius-sm);
+  background: var(--sbl-bg);
+  color: var(--sbl-fg);
   font: inherit;
   cursor: pointer;
 }
+.sbl-form-buttons .sbl-primary { background: var(--sbl-accent); border-color: var(--sbl-accent); color: var(--sbl-accent-fg); }
+
 .sbl-toast {
   position: fixed;
   right: 1rem;
@@ -220,20 +276,30 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
   z-index: 1000;
   max-width: 24rem;
   padding: 0.7rem 1rem;
-  border-radius: 6px;
-  background: #333;
-  color: #fff;
-  font: 14px/1.4 system-ui, sans-serif;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  border-radius: var(--sbl-radius);
+  background: var(--sbl-toast-bg);
+  color: var(--sbl-toast-fg);
+  font: var(--sbl-font-size)/1.4 var(--sbl-font);
+  box-shadow: var(--sbl-shadow);
+}
+.sbl-toast button {
+  margin-left: 0.8rem;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: var(--sbl-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* ---- vertical drag & drop: grab the number ---- */
 .is-editing .sbl-row .sbl-num { cursor: grab; user-select: none; touch-action: none; }
 .sbl-dragging, .sbl-dragging * { cursor: grabbing !important; user-select: none !important; }
 .sbl-row.is-moving { opacity: 0.45; }
-.sbl-row.drop-before { box-shadow: inset 0 3px 0 #3d8bd9; }
-.sbl-row.drop-after { box-shadow: inset 0 -3px 0 #3d8bd9; }
-.sbl-row.is-cut { opacity: 0.5; outline: 1px dashed #777; outline-offset: -1px; }
+.sbl-row.drop-before { box-shadow: inset 0 3px 0 var(--sbl-accent); }
+.sbl-row.drop-after { box-shadow: inset 0 -3px 0 var(--sbl-accent); }
+.sbl-row.is-cut { opacity: 0.5; }
 
 /* ---- context menu ---- */
 .sbl-menu {
@@ -241,15 +307,15 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
   z-index: 1000;
   min-width: 13rem;
   padding: 0.25rem;
-  border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 6px;
-  background: #fff;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
-  font: 13px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #1d1d1d;
+  border: 1px solid var(--sbl-border);
+  border-radius: var(--sbl-radius);
+  background: var(--sbl-menu-bg);
+  box-shadow: var(--sbl-shadow);
+  font: calc(var(--sbl-font-size) - 1px)/1.3 var(--sbl-font);
+  color: var(--sbl-fg);
 }
 .sbl-menu[hidden] { display: none; }
-.sbl-menu hr { margin: 0.25rem 0.2rem; border: 0; border-top: 1px solid #e3e3e3; }
+.sbl-menu hr { margin: 0.25rem 0.2rem; border: 0; border-top: 1px solid var(--sbl-border); opacity: 0.6; }
 .sbl-menu button {
   display: flex;
   width: 100%;
@@ -258,7 +324,7 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
   gap: 1.5rem;
   padding: 0.35rem 0.6rem;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--sbl-radius-sm);
   background: none;
   color: inherit;
   font: inherit;
@@ -266,10 +332,10 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
   cursor: pointer;
 }
 .sbl-menu button:hover:not(:disabled),
-.sbl-menu button:focus-visible { background: #eaf3fc; outline: none; }
-.sbl-menu button:disabled { color: #aaa; cursor: default; }
-.sbl-menu kbd { color: #888; font: inherit; font-size: 0.85em; }
-.sbl-menu .sbl-danger:not(:disabled) { color: #b3261e; }
+.sbl-menu button:focus-visible { background: var(--sbl-menu-hover); outline: none; }
+.sbl-menu button:disabled { opacity: 0.45; cursor: default; }
+.sbl-menu kbd { padding: 0; background: none; color: var(--sbl-muted); font: inherit; font-size: 0.85em; box-shadow: none; }
+.sbl-menu .sbl-danger:not(:disabled) { color: var(--sbl-danger); }
 .sbl-sub { position: relative; }
 .sbl-submenu { position: absolute; top: -0.3rem; left: 100%; display: none; }
 .sbl-contextmenu.is-flipped .sbl-submenu { left: auto; right: 100%; }
@@ -277,7 +343,7 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
 .sbl-sub:focus-within > .sbl-submenu { display: block; }
 .sbl-sub > button:disabled + .sbl-submenu { display: none; }
 
-.sbl-empty { padding: 1rem; color: #777; }
+.sbl-empty { padding: 1rem; color: var(--sbl-muted); }
 
 .sbl-sr {
   position: absolute;

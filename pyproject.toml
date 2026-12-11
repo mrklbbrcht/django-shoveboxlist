@@ -28,4 +28,4 @@ Homepage = "https://github.com/mrklbbrcht/django-shoveboxlist"
 where = ["src"]
 
 [tool.setuptools.package-data]
-shoveboxlist = ["templates/**/*", "static/**/*"]
+shoveboxlist = ["templates/**/*", "static/**/*", "locale/**/*"]

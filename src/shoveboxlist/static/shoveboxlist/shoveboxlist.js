@@ -17,6 +17,30 @@
   const ROW = ".sbl-row";
   const selections = new Map(); // list id -> Set of record pks
 
+  // ---------------------------------------------------------------- texts
+  // Translated by Django (ShoveboxConfig.client_messages) and put in the list as
+  // JSON; these English texts are only the fallback.
+  const DEFAULT_TEXTS = {
+    deleted: "{n} record(s) deleted.",
+    undo: "Undo",
+    confirmDeleteOne: "Delete this record? What is under it moves up one level.",
+    confirmDeleteMany: "Delete these {n} records? What is under them moves up one level.",
+    copied: "Copied: {n} record(s) with what is under them. Paste with Ctrl+V or the menu.",
+    cut: "Cut: {n} record(s) with what is under them. Paste with Ctrl+V or the menu.",
+    conflict: "Changed by someone else. The list has been reloaded.",
+    couldNotSave: "Could not save ({status}).",
+    noConnection: "No connection: the change was not saved.",
+  };
+
+  function t(list, key, values = {}) {
+    let texts = DEFAULT_TEXTS;
+    const script = list && document.getElementById(`${list.id}-messages`);
+    if (script) {
+      try { texts = { ...DEFAULT_TEXTS, ...JSON.parse(script.textContent) }; } catch (e) { /* keep defaults */ }
+    }
+    return (texts[key] || key).replace(/\{(\w+)\}/g, (match, name) => (name in values ? values[name] : match));
+  }
+
   // ---------------------------------------------------------------- htmx setup
   document.addEventListener("DOMContentLoaded", () => {
     if (window.htmx) {
@@ -234,8 +258,8 @@
       if (list.dataset.deleted !== undefined) {
         selectionOf(list).clear();
         const id = list.id;
-        toast(`${list.dataset.deleted} record(s) deleted.`, {
-          label: "Undo", run: () => actions.undo(document.getElementById(id)),
+        toast(t(list, "deleted", { n: list.dataset.deleted }), {
+          label: t(list, "undo"), run: () => actions.undo(document.getElementById(id)),
         });
         delete list.dataset.deleted;
       }
@@ -309,18 +333,19 @@
     if (!list) return;
     if (xhr.status === 409) {
       document.querySelectorAll("dialog.sbl-dialog[open]").forEach((d) => d.close());
-      toast(xhr.responseText || "Changed by someone else. Reloaded.");
+      toast(xhr.responseText || t(list, "conflict"));
       reload(list);
     } else if (xhr.status === 400 && xhr.responseText && xhr.responseText.length < 200) {
       toast(xhr.responseText);
     } else {
-      toast(`Could not save (${xhr.status}).`);
+      toast(t(list, "couldNotSave", { status: xhr.status }));
       reload(list);
     }
   });
 
   document.addEventListener("htmx:sendError", (event) => {
-    if (listOf(event.detail.elt)) toast("No connection: the change was not saved.");
+    const list = listOf(event.detail.elt);
+    if (list) toast(t(list, "noConnection"));
   });
 
   // ================================================================ phase 3: structure
@@ -352,8 +377,10 @@
     delete: (list, row) => {
       const ids = idsFor(list, row);
       if (!ids.length) return;
-      const what = ids.length === 1 ? "this record" : `these ${ids.length} records`;
-      if (window.confirm(`Delete ${what}? Records under it move up a level.`)) {
+      const question = ids.length === 1
+        ? t(list, "confirmDeleteOne")
+        : t(list, "confirmDeleteMany", { n: ids.length });
+      if (window.confirm(question)) {
         post(list, "delete/", { ids: ids.join(",") });
       }
     },
@@ -380,7 +407,7 @@
     const ids = idsFor(list, row);
     if (!ids.length) return;
     post(list, "clipboard/", { op, ids: ids.join(",") }).then(() =>
-      toast(`${op === "cut" ? "Cut" : "Copied"}: ${ids.length} record(s) and their branches. Paste with Ctrl+V or the menu.`));
+      toast(t(list, op === "cut" ? "cut" : "copied", { n: ids.length })));
   }
 
   /** The DOM rows of a record's branch (the record and the deeper ones after it). */
@@ -415,66 +442,35 @@
   }
 
   // ---------------------------------------------------------------- context menu
-  const MENU_HTML = `
-    <button type="button" role="menuitem" data-action="insert"><span>Insert record</span><kbd>Ins</kbd></button>
-    <button type="button" role="menuitem" data-action="insert-before"><span>Insert record before</span><kbd></kbd></button>
-    <hr>
-    <button type="button" role="menuitem" data-action="copy" data-needs="row"><span>Copy</span><kbd>Ctrl+C</kbd></button>
-    <button type="button" role="menuitem" data-action="cut" data-needs="row"><span>Cut</span><kbd>Ctrl+X</kbd></button>
-    <div class="sbl-sub">
-      <button type="button" role="menuitem" aria-haspopup="menu"><span>Paste</span><kbd>▸</kbd></button>
-      <div class="sbl-menu sbl-submenu" role="menu">
-        <button type="button" role="menuitem" data-action="paste-before"><span>Paste before</span><kbd></kbd></button>
-        <button type="button" role="menuitem" data-action="paste-after"><span>Paste after</span><kbd>Ctrl+V</kbd></button>
-      </div>
-    </div>
-    <hr>
-    <div class="sbl-sub">
-      <button type="button" role="menuitem" aria-haspopup="menu"><span>Select</span><kbd>▸</kbd></button>
-      <div class="sbl-menu sbl-submenu" role="menu">
-        <button type="button" role="menuitem" data-action="select-all"><span>Select all</span><kbd>Ctrl+A</kbd></button>
-        <button type="button" role="menuitem" data-action="select-invert"><span>Invert selection</span><kbd></kbd></button>
-        <button type="button" role="menuitem" data-action="select-none"><span>Select none</span><kbd>Esc</kbd></button>
-      </div>
-    </div>
-    <hr>
-    <button type="button" role="menuitem" data-action="undo"><span>Undo</span><kbd>Ctrl+Z</kbd></button>
-    <button type="button" role="menuitem" data-action="redo"><span>Redo</span><kbd>Ctrl+Y</kbd></button>
-    <hr>
-    <div class="sbl-sub">
-      <button type="button" role="menuitem" aria-haspopup="menu"><span>View</span><kbd>▸</kbd></button>
-      <div class="sbl-menu sbl-submenu" role="menu">
-        <button type="button" role="menuitem" data-action="collapse-all"><span>Collapse all</span><kbd></kbd></button>
-        <button type="button" role="menuitem" data-action="expand-all"><span>Expand all</span><kbd></kbd></button>
-        <button type="button" role="menuitem" data-action="export"><span>Export to Excel</span><kbd></kbd></button>
-      </div>
-    </div>
-    <hr>
-    <button type="button" role="menuitem" data-action="move-up" data-needs="row"><span>Move up</span><kbd>Alt+↑</kbd></button>
-    <button type="button" role="menuitem" data-action="move-down" data-needs="row"><span>Move down</span><kbd>Alt+↓</kbd></button>
-    <button type="button" role="menuitem" data-action="edit" data-needs="row"><span>Edit…</span><kbd>Alt+Enter</kbd></button>
-    <button type="button" role="menuitem" data-action="delete" data-needs="row" class="sbl-danger"><span>Delete</span><kbd>Del</kbd></button>`;
 
-  let menu = null;
+
+  // The menu itself is the template shoveboxlist/menu.html (translatable,
+  // overridable), rendered into each list; one menu element per list.
+  const menus = new Map();   // list id -> menu element
+  let menu = null;           // the open (or last opened) menu
   let menuContext = null;
 
-  function getMenu() {
-    if (menu) return menu;
-    menu = document.createElement("div");
-    menu.className = "sbl-menu sbl-contextmenu";
-    menu.setAttribute("role", "menu");
-    menu.hidden = true;
-    menu.innerHTML = MENU_HTML;
-    document.body.append(menu);
-    menu.addEventListener("click", (event) => {
+  function getMenu(list) {
+    if (menus.has(list.id) && menus.get(list.id).isConnected) return menus.get(list.id);
+    const template = list.querySelector("template.sbl-menu-template");
+    if (!template) return null;
+    const m = document.createElement("div");
+    m.className = "sbl-menu sbl-contextmenu";
+    m.setAttribute("role", "menu");
+    m.hidden = true;
+    m.append(template.content.cloneNode(true));
+    document.body.append(m);
+    menus.set(list.id, m);
+    menu = m;
+    m.addEventListener("click", (event) => {
       const item = event.target.closest("[data-action]");
       if (!item || item.disabled) return;
       const { list, row } = menuContext;
       closeMenu();
       actions[item.dataset.action]?.(list, row);
     });
-    menu.addEventListener("keydown", (event) => {
-      const items = [...menu.querySelectorAll("button:not(:disabled)")].filter((b) => b.offsetParent !== null);
+    m.addEventListener("keydown", (event) => {
+      const items = [...m.querySelectorAll("button:not(:disabled)")].filter((b) => b.offsetParent !== null);
       const at = items.indexOf(document.activeElement);
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         const step = event.key === "ArrowDown" ? 1 : -1;
@@ -492,11 +488,14 @@
       }
       event.stopPropagation();
     });
-    return menu;
+    return m;
   }
 
   function openMenu(list, row, x, y) {
-    const m = getMenu();
+    closeMenu();
+    const m = getMenu(list);
+    if (!m) return;
+    menu = m;
     if (row && !selectionOf(list).has(row.dataset.pk)) {
       // Right-click outside the selection: work on that record only.
       selectionOf(list).clear();
@@ -512,8 +511,8 @@
     m.hidden = false;
     const { innerWidth: w, innerHeight: h } = window;
     const rect = m.getBoundingClientRect();
-    m.style.left = `${Math.min(x, w - rect.width - 4)}px`;
-    m.style.top = `${Math.min(y, h - rect.height - 4)}px`;
+    m.style.left = `${Math.max(4, Math.min(x, w - rect.width - 4))}px`;
+    m.style.top = `${Math.max(4, Math.min(y, h - rect.height - 4))}px`;
     m.classList.toggle("is-flipped", x + rect.width * 2 > w);   // submenus open to the left
     m.querySelector("button:not(:disabled)")?.focus();
   }

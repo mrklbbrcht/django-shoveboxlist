@@ -9,7 +9,7 @@ Version 2 is a rewrite on top of [htmx](https://htmx.org): the server is the sin
 truth, every action is a small request that saves immediately and returns only the HTML that
 changed. Version 1 (inline formsets + vanilla JS) lives on the `master` branch.
 
-> **Status: phase 4 of 5 — extras.**
+> **Status: phase 4 of 5 — extras** (plus translations and themes).
 > Display, editing, structure, and now expand/collapse, undo/redo, live numbering while
 > shoving and export to Excel/CSV. Phase 5: packaging (browser tests, docs, PyPI).
 
@@ -177,6 +177,31 @@ focus and scroll position back.
 - **Looks**: everything is CSS custom properties on `.sbl` (`--sbl-indent`, `--sbl-T`,
   `--sbl-C`, `--sbl-selected`, …). Templates `shoveboxlist/widget.html` and `row.html` can be
   overridden.
+
+## Languages
+
+All texts (menu, messages, buttons, popup) go through Django's translation system; English is
+the default and a Dutch translation is included. The menu is the template
+`shoveboxlist/menu.html`, the texts the script shows come from
+`ShoveboxConfig.client_messages()`; override either to change them. Add a language with
+`django-admin makemessages -l <code>` in `src/shoveboxlist`. In the demo, switch the language in
+the header.
+
+## Themes
+
+Every colour, the font and the radius are CSS custom properties on `.sbl` (and on the menu,
+popup and messages): `--sbl-bg`, `--sbl-fg`, `--sbl-row-N`, `--sbl-row-T` (ledger green,
+`rgb(207, 224, 210)`), `--sbl-row-C`, `--sbl-selected`, `--sbl-accent`, `--sbl-grip-1..4`, … —
+see the top of `shoveboxlist.css`. Override them in your own stylesheet, or use the Bootstrap
+theme, which maps them to Bootstrap 5.3's CSS variables, so the list follows any Bootswatch
+theme and `data-bs-theme="dark"`:
+
+```django
+{% shoveboxlist_media theme="bootstrap" %}   {# or SHOVEBOXLIST_THEME = "bootstrap" #}
+```
+
+Your own theme: put `themes/<name>.css` in a `static/shoveboxlist/` folder of your project and
+use `theme="<name>"`. The demo has a theme picker with all Bootswatch themes and a dark switch.
 
 ## Design
 

@@ -1,4 +1,4 @@
-<div class="sbl-row{% if row.cut %} is-cut{% endif %}" role="row" tabindex="-1" id="{{ row.dom_id }}"{% if row.pk == focus_pk %} data-autofocus{% endif %} data-pk="{{ row.pk }}" data-level="{{ row.level }}"
+{% load i18n %}<div class="sbl-row{% if row.cut %} is-cut{% endif %}" role="row" tabindex="-1" id="{{ row.dom_id }}"{% if row.pk == focus_pk %} data-autofocus{% endif %} data-pk="{{ row.pk }}" data-level="{{ row.level }}"
      data-type="{{ row.recordtype }}" aria-level="{{ row.aria_level }}"
      {% if row.has_children %}aria-expanded="{{ row.collapsed|yesno:'false,true' }}"{% endif %}
      style="--level: {{ row.level }};">
@@ -7,7 +7,7 @@
   <input type="hidden" id="{{ row.dom_id }}-only" name="only" value="">
   <input type="range" class="sbl-shove" id="{{ row.dom_id }}-level" name="level"
          min="0" max="{{ max_level }}" step="1" value="{{ row.level }}"
-         aria-label="Level of {{ row.number }}" title="Shove: drag, or Alt+←/→ (Shift: without children)"
+         aria-label="{% blocktranslate with number=row.number %}Level of {{ number }}{% endblocktranslate %}" title="{% translate "Shove: drag, or Alt+←/→ (Shift: without what is under it)" %}"
          hx-post="{{ urls.base }}{{ row.pk }}/level/" hx-trigger="change"
          hx-include="#{{ row.dom_id }}-v, #{{ row.dom_id }}-only"
          hx-target="#{{ dom_id }}" hx-swap="outerHTML">
@@ -15,13 +15,13 @@
   <div class="sbl-grip" role="gridcell"></div>
   <div class="sbl-typecell" role="gridcell">
     {% if editing %}<button type="button" class="sbl-type" id="{{ row.dom_id }}-type"
-      title="{{ row.type_label }} (click or Alt+T to change)"
+      title="{% blocktranslate with type=row.type_label %}{{ type }} (click or Alt+T to change){% endblocktranslate %}"
       hx-post="{{ urls.base }}{{ row.pk }}/type/" hx-vals='{"type": "{{ row.next_type|escapejs }}"}'
       hx-include="#{{ row.dom_id }}-v" hx-target="#{{ dom_id }}" hx-swap="outerHTML">{{ row.recordtype }}</button>
     {% else %}<span class="sbl-type" title="{{ row.type_label }}">{{ row.recordtype }}</span>{% endif %}
   </div>
   <div class="sbl-num" role="gridcell">{% if row.has_children %}{% if editing %}<button type="button" class="sbl-twisty" id="{{ row.dom_id }}-twisty"
-      aria-label="{{ row.collapsed|yesno:'Expand,Collapse' }}" title="{{ row.collapsed|yesno:'Expand (→),Collapse (←)' }}"
+      {% if row.collapsed %}aria-label="{% translate "Expand" %}" title="{% translate "Expand" %} (→)"{% else %}aria-label="{% translate "Collapse" %}" title="{% translate "Collapse" %} (←)"{% endif %}
       hx-post="{{ urls.base }}{{ row.pk }}/toggle/" hx-target="#{{ dom_id }}" hx-swap="outerHTML">{{ row.collapsed|yesno:"▸,▾" }}</button>{% else %}<span class="sbl-twisty" aria-hidden="true">{{ row.collapsed|yesno:"▸,▾" }}</span>{% endif %}{% endif %}<span class="sbl-number">{{ row.number }}</span></div>
   {% for cell in row.cells %}{% include "shoveboxlist/cell.html" %}
   {% endfor %}

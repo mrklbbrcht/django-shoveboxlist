@@ -1,4 +1,4 @@
-<div class="sbl{% if editing %} is-editing{% endif %}" id="{{ dom_id }}" role="treegrid"
+{% load i18n %}<div class="sbl{% if editing %} is-editing{% endif %}" id="{{ dom_id }}" role="treegrid"
      aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
      data-sbl data-url="{{ urls.list }}" data-max-level="{{ max_level }}"
      data-clipboard="{{ clipboard.op|default:'' }}" data-clipboard-count="{{ clipboard.pks|length|default:0 }}"
@@ -9,15 +9,15 @@
      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
      style="--sbl-cols: {{ grid }}; --sbl-indent: {{ indent }}; --sbl-max-level: {{ max_level }};">
   <div class="sbl-head" role="row">
-    <div class="sbl-grip" role="columnheader"><span class="sbl-sr">Level</span></div>
-    <div class="sbl-typecell" role="columnheader"><span class="sbl-sr">Type</span></div>
+    <div class="sbl-grip" role="columnheader"><span class="sbl-sr">{% translate "Level" %}</span></div>
+    <div class="sbl-typecell" role="columnheader"><span class="sbl-sr">{% translate "Record type" %}</span></div>
     <div class="sbl-num" role="columnheader">{{ number_label }}</div>
     {% for column in columns %}<div class="sbl-cell {{ column.css }}" role="columnheader">{{ column.label }}</div>
     {% endfor %}
   </div>
   <div class="sbl-body" role="rowgroup">
     {% for row in rows %}{% include "shoveboxlist/row.html" %}
-    {% empty %}<div class="sbl-empty">No records yet.</div>
+    {% empty %}<div class="sbl-empty">{% translate "No records yet. Right-click or press Insert to add one." %}</div>
     {% endfor %}
   </div>
   {% if has_totals %}
@@ -29,4 +29,6 @@
     {% endfor %}
   </div>
   {% endif %}
+  {% if editing %}<template class="sbl-menu-template">{% include "shoveboxlist/menu.html" %}</template>
+  {{ client_messages|json_script:messages_id }}{% endif %}
 </div>

@@ -1,3 +1,5 @@
+import re
+
 from django import template
 from django.conf import settings
 from django.templatetags.static import static
@@ -28,10 +30,21 @@ def shoveboxlist(context, config, parent):
 
 
 @register.simple_tag
-def shoveboxlist_media():
-    """CSS and scripts. Set SHOVEBOXLIST_HTMX_URL to a self-hosted copy of htmx 2
-    (recommended in production), or to "" when the page already loads htmx."""
-    css = format_html('<link rel="stylesheet" href="{}">', static("shoveboxlist/shoveboxlist.css"))
+def shoveboxlist_media(theme=None):
+    """CSS and scripts: ``{% shoveboxlist_media %}`` or ``{% shoveboxlist_media theme="bootstrap" %}``.
+
+    theme: a stylesheet in static/shoveboxlist/themes/ loaded after the base one;
+    default: the SHOVEBOXLIST_THEME setting (empty: the built-in look).
+    Set SHOVEBOXLIST_HTMX_URL to a self-hosted copy of htmx 2 (recommended in
+    production), or to "" when the page already loads htmx."""
+    if theme is None:
+        theme = getattr(settings, "SHOVEBOXLIST_THEME", "")
+    sheets = [static("shoveboxlist/shoveboxlist.css")]
+    if theme:
+        if not re.fullmatch(r"[a-z0-9_-]+", theme):
+            raise template.TemplateSyntaxError(f"Invalid shoveboxlist theme name: {theme!r}")
+        sheets.append(static(f"shoveboxlist/themes/{theme}.css"))
+    css = format_html_join("\n", '<link rel="stylesheet" href="{}">', ((s,) for s in sheets))
     scripts = [
         getattr(settings, "SHOVEBOXLIST_HTMX_URL", HTMX_URL),
         static("shoveboxlist/shoveboxlist.js"),

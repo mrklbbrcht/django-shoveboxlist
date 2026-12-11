@@ -102,7 +102,7 @@ def xlsx_response(config, request, parent):
         if key not in formats:
             spec = {"valign": "vcenter"}
             if kind == "T":
-                spec.update(bold=True, bg_color="#CBEBC2")
+                spec.update(bold=True, bg_color="#CFE0D2")   # rgb(207, 224, 210), the ledger green
             elif kind == "C":
                 spec.update(italic=True, font_color="#9B2C1F")
             if bold:

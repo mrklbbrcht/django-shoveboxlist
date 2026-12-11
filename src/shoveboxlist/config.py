@@ -21,6 +21,8 @@ from django.db import models, transaction
 from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.utils import formats
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from .tree import (
     branch_indices, build_tree, delete_records, dotted, fit_block, move_block, normalize_levels, shove,
@@ -215,7 +217,7 @@ class ShoveboxConfig:
     collapsed_field = "collapsed"
     version_field = "version"
     max_level = 6
-    types: dict[str, str] = {"N": "Item", "T": "Title", "C": "Comment"}
+    types: dict[str, str] = {"N": gettext_lazy("Item"), "T": gettext_lazy("Title"), "C": gettext_lazy("Comment")}
     number_label = "#"
     number_width = "9ch"
     indent = "1.5rem"
@@ -400,7 +402,7 @@ class ShoveboxConfig:
             return len(items)
         index = next((n for n, i in enumerate(items) if i.pk == target_pk), None)
         if index is None:
-            raise LookupError("That record no longer exists.")
+            raise LookupError(_("That record no longer exists."))
         return index + (1 if place == "after" else 0)
 
     @classmethod
@@ -548,7 +550,7 @@ class ShoveboxConfig:
         """
         clip = cls.clipboard(request)
         if not clip:
-            raise LookupError("The clipboard is empty.")
+            raise LookupError(_("The clipboard is empty."))
         source_parent = cls.get_parent(request, clip["parent"])
         if not cls.has_permission(request, source_parent):
             raise PermissionError
@@ -559,9 +561,9 @@ class ShoveboxConfig:
             sources = list(cls.get_queryset(request, source_parent).filter(pk__in=clip["pks"]))
             if not sources:
                 cls.clear_clipboard(request)
-                raise LookupError("The records on the clipboard no longer exist.")
+                raise LookupError(_("The records on the clipboard no longer exist."))
             if cut and target_pk in {s.pk for s in sources}:
-                raise ValueError("Cannot paste records into themselves.")
+                raise ValueError(_("Cannot paste records into themselves."))
             same_list = source_parent.pk == parent.pk
             if cut and same_list:
                 cls.move(request, parent, [s.pk for s in sources], target_pk, place)
@@ -607,6 +609,21 @@ class ShoveboxConfig:
             cls.model._default_manager.bulk_update(changed, [cls.level_field, cls.version_field])
 
     # --- rendering -------------------------------------------------------------
+
+    @staticmethod
+    def client_messages() -> dict:
+        """Texts the script shows, translated here. {n} and {status} are filled in there."""
+        return {
+            "deleted": _("{n} record(s) deleted."),
+            "undo": _("Undo"),
+            "confirmDeleteOne": _("Delete this record? What is under it moves up one level."),
+            "confirmDeleteMany": _("Delete these {n} records? What is under them moves up one level."),
+            "copied": _("Copied: {n} record(s) with what is under them. Paste with Ctrl+V or the menu."),
+            "cut": _("Cut: {n} record(s) with what is under them. Paste with Ctrl+V or the menu."),
+            "conflict": _("Changed by someone else. The list has been reloaded."),
+            "couldNotSave": _("Could not save ({status})."),
+            "noConnection": _("No connection: the change was not saved."),
+        }
 
     @classmethod
     def grid_template(cls) -> str:
@@ -724,6 +741,8 @@ class ShoveboxConfig:
             "clipboard": clip,
             # the script can preview the default numbering live while shoving
             "live_numbering": cls.numbering is dotted,
+            "client_messages": cls.client_messages(),
+            "messages_id": f"{prefix}-messages",
             "urls": {
                 "list": reverse(f"{ns}:list", kwargs={"parent_pk": parent.pk}),
                 # templates append "<pk>/field/<name>/" etc. to this base

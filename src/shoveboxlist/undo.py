@@ -13,6 +13,7 @@ import json
 
 from django.core import serializers
 from django.db import transaction
+from django.utils.translation import gettext as _
 
 from .models import UndoStep
 
@@ -102,14 +103,14 @@ def _swap(request, config, parent, take: str, give: str) -> str:
     with transaction.atomic():
         step = _steps(owner, config, parent, take).select_for_update().first()
         if step is None:
-            raise CannotUndo("Nothing to undo." if take == UndoStep.UNDO else "Nothing to redo.")
+            raise CannotUndo(_("Nothing to undo.") if take == UndoStep.UNDO else _("Nothing to redo."))
         for pk in step.data:
             other = config.get_parent(request, pk)
             if not (config.has_permission(request, other) and config.can_edit(request, other)):
-                raise CannotUndo("Not allowed.")
+                raise CannotUndo(_("Not allowed."))
         if step.after and fingerprint(config, step.data.keys()) != step.after:
             _steps(owner, config, parent, take).delete()
-            raise CannotUndo("The list was changed since, so this can no longer be undone.")
+            raise CannotUndo(_("The list was changed since, so this can no longer be undone."))
         mirror = UndoStep.objects.create(
             owner=owner, list=config.name, parent=step.parent, kind=give,
             label=step.label, data=snapshot(config, step.data.keys()),

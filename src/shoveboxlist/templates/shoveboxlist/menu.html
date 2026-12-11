@@ -1,0 +1,34 @@
+{% load i18n %}{# The context menu. Cloned by the script; override this template to change it. #}
+<button type="button" role="menuitem" data-action="insert"><span>{% translate "Insert record" %}</span><kbd>{% translate "Ins" context "key" %}</kbd></button>
+<button type="button" role="menuitem" data-action="insert-before"><span>{% translate "Insert record before" %}</span><kbd>{% translate "Shift+Ins" context "key" %}</kbd></button>
+<hr>
+<button type="button" role="menuitem" data-action="copy" data-needs="row"><span>{% translate "Copy" %}</span><kbd>Ctrl+C</kbd></button>
+<button type="button" role="menuitem" data-action="cut" data-needs="row"><span>{% translate "Cut" %}</span><kbd>Ctrl+X</kbd></button>
+<div class="sbl-sub">
+  <button type="button" role="menuitem" aria-haspopup="menu"><span>{% translate "Paste" %}</span><kbd>▸</kbd></button>
+  <div class="sbl-menu sbl-submenu" role="menu">
+    <button type="button" role="menuitem" data-action="paste-before"><span>{% translate "Paste before" %}</span><kbd>Shift+Ctrl+V</kbd></button>
+    <button type="button" role="menuitem" data-action="paste-after"><span>{% translate "Paste after" %}</span><kbd>Ctrl+V</kbd></button>
+  </div>
+</div>
+<div class="sbl-sub">
+  <button type="button" role="menuitem" aria-haspopup="menu"><span>{% translate "Select" %}</span><kbd>▸</kbd></button>
+  <div class="sbl-menu sbl-submenu" role="menu">
+    <button type="button" role="menuitem" data-action="select-all"><span>{% translate "Select all" %}</span><kbd>Ctrl+A</kbd></button>
+    <button type="button" role="menuitem" data-action="select-invert"><span>{% translate "Invert selection" %}</span><kbd></kbd></button>
+    <button type="button" role="menuitem" data-action="select-none"><span>{% translate "Select none" %}</span><kbd>{% translate "Esc" context "key" %}</kbd></button>
+  </div>
+</div>
+<hr>
+<button type="button" role="menuitem" data-action="collapse-all"><span>{% translate "Collapse all" %}</span><kbd></kbd></button>
+<button type="button" role="menuitem" data-action="expand-all"><span>{% translate "Expand all" %}</span><kbd></kbd></button>
+<hr>
+<button type="button" role="menuitem" data-action="undo"><span>{% translate "Undo" %}</span><kbd>Ctrl+Z</kbd></button>
+<button type="button" role="menuitem" data-action="redo"><span>{% translate "Redo" %}</span><kbd>Ctrl+Y</kbd></button>
+<hr>
+<button type="button" role="menuitem" data-action="move-up" data-needs="row"><span>{% translate "Move up" %}</span><kbd>Alt+↑</kbd></button>
+<button type="button" role="menuitem" data-action="move-down" data-needs="row"><span>{% translate "Move down" %}</span><kbd>Alt+↓</kbd></button>
+<button type="button" role="menuitem" data-action="edit" data-needs="row"><span>{% translate "Edit…" %}</span><kbd>Alt+Enter</kbd></button>
+<button type="button" role="menuitem" data-action="export"><span>{% translate "Export to Excel" %}</span><kbd></kbd></button>
+<hr>
+<button type="button" role="menuitem" data-action="delete" data-needs="row" class="sbl-danger"><span>{% translate "Delete" %}</span><kbd>{% translate "Del" context "key" %}</kbd></button>

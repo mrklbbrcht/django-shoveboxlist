@@ -4,6 +4,7 @@ from dataclasses import replace
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.template.response import TemplateResponse
+from django.utils.translation import gettext as _
 from django.views import View
 
 from . import export, undo
@@ -42,7 +43,7 @@ class ShoveboxView(View):
         except ValueError:
             pass
         return HttpResponse(
-            "This record was changed by someone else. The list has been reloaded.",
+            _("This record was changed by someone else. The list has been reloaded."),
             status=409,
             headers={"HX-Trigger": json.dumps({"sbl:conflict": {"pk": item.pk}})},
         )
@@ -89,7 +90,7 @@ class FieldView(ShoveboxView):
 
     def post(self, request, *args, **kwargs):
         column = next((c for c in self.config.columns if c.name == kwargs.get("field")), None)
-        label = f"Edit {column.label}" if column else "Edit"
+        label = _("Edit %(field)s") % {"field": column.label} if column else _("Edit")
         return self.undoable(label, lambda: self.change(request, *args, **kwargs))
 
     def change(self, request, parent_pk, pk, field):
@@ -132,7 +133,7 @@ class LevelView(ShoveboxView):
     """POST level=<n> [only=1]: shove a record (with its branch, unless only=1)."""
 
     def post(self, request, *args, **kwargs):
-        return self.undoable("Shove", lambda: self.change(request, *args, **kwargs))
+        return self.undoable(_("Shove"), lambda: self.change(request, *args, **kwargs))
 
     def change(self, request, parent_pk, pk):
         item = self.get_item(pk)
@@ -141,7 +142,7 @@ class LevelView(ShoveboxView):
         try:
             level = int(request.POST["level"])
         except (KeyError, ValueError):
-            return HttpResponseBadRequest("level must be a number")
+            return HttpResponseBadRequest(_("The level must be a number."))
         only = request.POST.get("only") in ("1", "true", "on")
         self.config.set_level(request, self.parent, item, level, with_children=not only)
         return self.widget()
@@ -151,7 +152,7 @@ class TypeView(ShoveboxView):
     """POST type=<key>: change the record type (fields shown and numbering change)."""
 
     def post(self, request, *args, **kwargs):
-        return self.undoable("Change record type", lambda: self.change(request, *args, **kwargs))
+        return self.undoable(_("Change record type"), lambda: self.change(request, *args, **kwargs))
 
     def change(self, request, parent_pk, pk):
         item = self.get_item(pk)
@@ -159,7 +160,7 @@ class TypeView(ShoveboxView):
             return conflict
         recordtype = request.POST.get("type", "")
         if recordtype not in self.config.types:
-            return HttpResponseBadRequest("unknown record type")
+            return HttpResponseBadRequest(_("Unknown record type."))
         setattr(item, self.config.type_field, recordtype)
         self.config.save_item(item, [self.config.type_field])
         return self.widget()
@@ -175,7 +176,7 @@ class EditView(ShoveboxView):
         return self.render_form(self.config.popup_form()(instance=item), item)
 
     def post(self, request, *args, **kwargs):
-        return self.undoable("Edit record", lambda: self.change(request, *args, **kwargs))
+        return self.undoable(_("Edit record"), lambda: self.change(request, *args, **kwargs))
 
     def change(self, request, parent_pk, pk):
         item = self.get_item(pk)
@@ -236,44 +237,44 @@ class StructureView(ShoveboxView):
 
 class InsertView(StructureView):
     def post(self, request, *args, **kwargs):
-        return self.undoable("Insert", lambda: self.change(request, *args, **kwargs))
+        return self.undoable(_("Insert"), lambda: self.change(request, *args, **kwargs))
 
     def change(self, request, parent_pk):
         target_pk, place = self.target()
         try:
             item = self.config.insert(request, self.parent, target_pk, place)
         except LookupError:
-            return self.bad_request("That record no longer exists.")
+            return self.bad_request(_("That record no longer exists."))
         return self.widget(focus_pk=item.pk)
 
 
 class DeleteView(StructureView):
     def post(self, request, *args, **kwargs):
-        return self.undoable("Delete", lambda: self.change(request, *args, **kwargs))
+        return self.undoable(_("Delete"), lambda: self.change(request, *args, **kwargs))
 
     def change(self, request, parent_pk):
         pks = parse_pks(request.POST.get("ids", ""))
         if not pks:
-            return self.bad_request("Nothing selected.")
+            return self.bad_request(_("Nothing selected."))
         count = self.config.delete(request, self.parent, pks)
         return self.widget(deleted=count)
 
 
 class MoveView(StructureView):
     def post(self, request, *args, **kwargs):
-        return self.undoable("Move", lambda: self.change(request, *args, **kwargs))
+        return self.undoable(_("Move"), lambda: self.change(request, *args, **kwargs))
 
     def change(self, request, parent_pk):
         pks = parse_pks(request.POST.get("ids", ""))
         if not pks:
-            return self.bad_request("Nothing selected.")
+            return self.bad_request(_("Nothing selected."))
         target_pk, place = self.target()
         try:
             self.config.move(request, self.parent, pks, target_pk, place)
         except ValueError:
-            return self.bad_request("Records cannot be moved into their own branch.")
+            return self.bad_request(_("Records cannot be moved into their own branch."))
         except LookupError:
-            return self.bad_request("That record no longer exists.")
+            return self.bad_request(_("That record no longer exists."))
         return self.widget(select_pks=pks)
 
 
@@ -283,10 +284,10 @@ class ClipboardView(StructureView):
     def post(self, request, parent_pk):
         op = request.POST.get("op")
         if op not in ("copy", "cut"):
-            return self.bad_request("op must be copy or cut")
+            return self.bad_request(_("Unknown clipboard operation."))
         pks = parse_pks(request.POST.get("ids", ""))
         if not pks:
-            return self.bad_request("Nothing selected.")
+            return self.bad_request(_("Nothing selected."))
         self.config.to_clipboard(request, self.parent, pks, op)
         return self.widget()
 
@@ -297,7 +298,7 @@ class PasteView(StructureView):
         clip = self.config.clipboard(request)
         if clip and clip["op"] == "cut":
             parents.append(clip["parent"])   # a cut from another list changes that one too
-        return self.undoable("Paste", lambda: self.change(request, *args, **kwargs), parents)
+        return self.undoable(_("Paste"), lambda: self.change(request, *args, **kwargs), parents)
 
     def change(self, request, parent_pk):
         target_pk, place = self.target()
@@ -306,7 +307,7 @@ class PasteView(StructureView):
         except PermissionError:
             raise PermissionDenied
         except (LookupError, ValueError) as error:
-            return self.bad_request(str(error.args[0]) if error.args else "Cannot paste here.")
+            return self.bad_request(str(error.args[0]) if error.args else _("Cannot paste here."))
         return self.widget(select_pks=pasted)
 
 
@@ -342,8 +343,11 @@ class UndoView(ShoveboxView):
                 label = undo.undo(request, self.config, self.parent)
         except undo.CannotUndo as error:
             return HttpResponseBadRequest(str(error), content_type="text/plain; charset=utf-8")
-        verb = "Redone" if self.redo else "Undone"
-        return self.widget(message=f"{verb}: {label}" if label else verb)
+        if self.redo:
+            message = _("Redone: %(action)s") % {"action": label} if label else _("Redone")
+        else:
+            message = _("Undone: %(action)s") % {"action": label} if label else _("Undone")
+        return self.widget(message=message)
 
 
 class RedoView(UndoView):
