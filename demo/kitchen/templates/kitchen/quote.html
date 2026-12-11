@@ -8,13 +8,13 @@
   {% if bootstrap_css %}<link rel="stylesheet" href="{{ bootstrap_css }}">{% endif %}
   {% shoveboxlist_media %}
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    body { font-family: system-ui, sans-serif; margin: clamp(0.5rem, 3vw, 2rem); }
     header { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; margin-bottom: 0.8rem; }
     h1 { font-size: 1.3rem; margin: 0; }
     header form { display: inline-flex; gap: 0.4rem; align-items: center; margin: 0; }
     .hint { opacity: 0.7; font-size: 0.9rem; }
     /* Drag the lower-right corner: the description column shrinks, nothing scrolls sideways. */
-    .resizable { resize: horizontal; overflow: hidden; width: min(70rem, 100%); min-width: 34rem; max-width: 100%; }
+    .resizable { resize: horizontal; overflow: hidden; width: min(70rem, 100%); min-width: min(20rem, 100%); max-width: 100%; }
     .resizable .sbl { --sbl-max-height: 75vh; }
   </style>
 </head>

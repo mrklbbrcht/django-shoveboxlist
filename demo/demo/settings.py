@@ -10,7 +10,9 @@ sys.path.insert(0, str(BASE_DIR.parent / "src"))
 
 SECRET_KEY = "demo-only-not-secret"
 DEBUG = True
-ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+# Demo only: any host name, so you can open it from a phone or tablet on your network
+# (python manage.py runserver 0.0.0.0:8000, then http://<this computer's IP>:8000/).
+ALLOWED_HOSTS = ["*"]
 
 INSTALLED_APPS = [
     "django.contrib.admin",

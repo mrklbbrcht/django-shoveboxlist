@@ -8,7 +8,7 @@
  */
 
 /* :where() keeps the specificity low, so density settings (.sbl.is-touch) still win. */
-:where(.sbl, .sbl-menu, .sbl-dialog, .sbl-toast)[data-sbl-theme="bootstrap"] {
+:where(.sbl, .sbl-menu, .sbl-dialog, .sbl-toast, .sbl-tip)[data-sbl-theme="bootstrap"] {
   --sbl-bg: var(--bs-body-bg, #fff);
   --sbl-fg: var(--bs-body-color, #212529);
   --sbl-muted: var(--bs-secondary-color, #6c757d);

@@ -1,0 +1,11 @@
+{% load i18n crispy_forms_tags %}{# The popup with django-crispy-forms. Give your edit_form a FormHelper
+with form_tag = False (this template has the <form>), or leave it out: then |crispy is used. #}
+<form class="sbl-form sbl-form-crispy" hx-post="{{ action }}" hx-target="this" hx-swap="outerHTML" novalidate>
+  <h2 class="sbl-form-title">{{ title }}</h2>
+  <input type="hidden" name="version" value="{{ version }}">
+  {% if form.helper %}{% crispy form %}{% else %}{{ form|crispy }}{% endif %}
+  <div class="sbl-form-buttons">
+    <button type="button" class="btn btn-secondary" data-sbl-close>{% translate "Cancel" %}</button>
+    <button type="submit" class="btn btn-primary sbl-primary">{% translate "Save" %}</button>
+  </div>
+</form>

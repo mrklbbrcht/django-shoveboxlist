@@ -10,7 +10,8 @@
 .sbl,
 .sbl-menu,
 .sbl-dialog,
-.sbl-toast {
+.sbl-toast,
+.sbl-tip {
   /* surface */
   --sbl-bg: #fff;
   --sbl-fg: #1d1d1d;
@@ -66,7 +67,10 @@
   background: var(--sbl-bg);
   overflow: hidden auto;       /* vertical scrolling only, never horizontal */
   max-height: var(--sbl-max-height, none);
+  container-type: inline-size; /* columns with hide_below fold away on narrow lists */
 }
+.sbl.head-small { --sbl-head-size: 0.85em; }
+.sbl.head-large { --sbl-head-size: 1.15em; }
 
 /* ---- dark mode of the built-in theme: as the system, or the user's setting ---- */
 :is(.sbl, .sbl-menu, .sbl-dialog, .sbl-toast)[data-sbl-mode="dark"]:not([data-sbl-theme]) {
@@ -101,6 +105,15 @@
 .sbl-dialog.is-touch { font-size: 16px; }
 .sbl-dialog.is-touch .sbl-form :is(input, select, button) { min-height: 2.75rem; }
 
+/* ---- narrow lists (smartphones): smaller steps and number column ----
+   (columns with hide_below fold away by their own container queries) */
+@container (max-width: 34rem) {
+  :is(.sbl-head, .sbl-row, .sbl-foot) {
+    --sbl-indent: calc(var(--sbl-indent-base, 1.5rem) * 0.75);
+    --sbl-num-w: 7.5ch;
+  }
+}
+
 /* Every row is its own grid. The first track is the indentation; the shrinkable
    column (minmax(..., 1fr)) absorbs it, so all columns right of it stay aligned. */
 .sbl-head,
@@ -119,7 +132,7 @@
   background: var(--sbl-head-bg);
   border-bottom: 1px solid var(--sbl-border);
   font-weight: 600;
-  font-size: 0.85em;
+  font-size: var(--sbl-head-size, 1em);   /* as large as the titles; a setting */
   color: var(--sbl-head-fg);
 }
 
@@ -393,6 +406,22 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
 .sbl-sub > button:disabled + .sbl-submenu { display: none; }
 
 .sbl-empty { padding: 1rem; color: var(--sbl-muted); }
+
+/* ---- tooltips: drawn by the page, so they follow the font size and the browser zoom ---- */
+.sbl-tip {
+  position: fixed;
+  z-index: 1100;
+  max-width: min(32rem, 90vw);
+  padding: 0.4em 0.65em;
+  border-radius: var(--sbl-radius-sm);
+  background: var(--sbl-toast-bg);
+  color: var(--sbl-toast-fg);
+  font: var(--sbl-font-size)/1.35 var(--sbl-font);
+  white-space: pre-line;
+  box-shadow: var(--sbl-shadow);
+  pointer-events: none;
+}
+.sbl-tip[hidden] { display: none; }
 
 .sbl-sr {
   position: absolute;

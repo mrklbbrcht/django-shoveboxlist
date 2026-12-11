@@ -69,6 +69,7 @@ class Column:
         decimals: int | None = None,
         show_value: bool = False,
         editable: bool = True,
+        hide_below: str | None = None,
         subtotal: bool = False,
         total: bool = False,
     ):
@@ -81,6 +82,7 @@ class Column:
         self.decimals = decimals
         self.show_value = show_value        # for choice fields: show the stored value, not the label
         self.editable = editable
+        self.hide_below = hide_below        # e.g. "36rem": the column folds away on narrower lists
         self.subtotal = subtotal            # show the branch sum on records with children
         self.total = total                  # show the grand total in the footer
         self.field: models.Field | None = None
@@ -104,8 +106,10 @@ class Column:
 
     @property
     def track(self) -> str:
-        """The CSS grid track: the shrinkable column absorbs the indentation."""
-        return "minmax(1.5rem, 1fr)" if self.shrinkable else self.width
+        """The CSS grid track: the shrinkable column absorbs the indentation.
+        A column that can fold away is a variable, set to 0 on narrow lists."""
+        track = "minmax(1.5rem, 1fr)" if self.shrinkable else self.width
+        return f"var(--sbl-col-{self.name}, {track})" if self.hide_below else track
 
     @property
     def css(self) -> str:
@@ -227,6 +231,7 @@ class ShoveboxConfig:
     numbering: Callable = staticmethod(dotted)   # f(path, item) -> str
     edit_form: type[forms.ModelForm] | None = None  # popup form; default: the editable columns
     template_name = "shoveboxlist/widget.html"
+    dialog_template = "shoveboxlist/dialog.html"   # popup editor; "shoveboxlist/dialog_crispy.html" uses crispy-forms
 
     _bound = False
 
@@ -645,7 +650,7 @@ class ShoveboxConfig:
 
     @classmethod
     def grid_template(cls) -> str:
-        return " ".join(["var(--sbl-grip-w)", "var(--sbl-type-w)", cls.number_width]
+        return " ".join(["var(--sbl-grip-w)", "var(--sbl-type-w)", f"var(--sbl-num-w, {cls.number_width})"]
                         + [c.track for c in cls.columns])
 
     @staticmethod
@@ -761,6 +766,7 @@ class ShoveboxConfig:
             # the script can preview the default numbering live while shoving
             "live_numbering": cls.numbering is dotted,
             "client_messages": cls.client_messages(),
+            "folding": [c for c in cls.columns if c.hide_below],
             "prefs": cls.preferences(request),
             "messages_id": f"{prefix}-messages",
             "urls": {

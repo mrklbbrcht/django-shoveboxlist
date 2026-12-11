@@ -21,6 +21,11 @@ HEIGHTS = [
     ("90vh", _("Almost the whole window")),
 ]
 MODES = [("", _("As the environment")), ("light", _("Light")), ("dark", _("Dark"))]
+HEADER_SIZES = [
+    ("", _("As the records")),
+    ("small", _("Smaller")),
+    ("large", _("Larger")),
+]
 DENSITIES = [
     ("", _("Normal")),
     ("compact", _("Compact")),
@@ -43,6 +48,7 @@ class PreferencesForm(forms.Form):
     height = forms.ChoiceField(label=_("Height of the list"), choices=HEIGHTS, required=False)
     density = forms.ChoiceField(label=_("Density"), choices=DENSITIES, required=False,
                                 help_text=_("Touch: larger records, grips and buttons; long-press opens the menu."))
+    header_size = forms.ChoiceField(label=_("Size of the column titles"), choices=HEADER_SIZES, required=False)
     language = forms.ChoiceField(label=_("Language"), choices=language_choices, required=False)
     mode = forms.ChoiceField(label=_("Light or dark"), choices=MODES, required=False)
     theme = forms.ChoiceField(label=_("Theme"), choices=theme_choices, required=False)

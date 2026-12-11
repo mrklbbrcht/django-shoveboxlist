@@ -460,3 +460,19 @@ class SettingsAndLanguageTests(TestCase):
     def test_invalid_setting(self):
         response = self.client.post(self.url("settings"), {"density": "huge"})
         self.assertEqual(response.status_code, 422)
+
+
+class LayoutTests(TestCase):
+    def setUp(self):
+        self.quote = Quote.objects.create(description="Kitchen")
+
+    def test_columns_fold_on_narrow_lists(self):
+        url = reverse("kitchen:quotelines:list", kwargs={"parent_pk": self.quote.pk})
+        content = self.client.get(url).content.decode()
+        self.assertIn("@container (max-width: 44rem)", content)
+        self.assertIn("var(--sbl-col-article, 11ch)", content)
+
+    def test_header_size_setting(self):
+        url = reverse("kitchen:quotelines:settings", kwargs={"parent_pk": self.quote.pk})
+        response = self.client.post(url, {"header_size": "large"})
+        self.assertContains(response, "head-large")

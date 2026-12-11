@@ -12,12 +12,12 @@ class QuoteLines(ShoveboxConfig):
     max_level = 6
     types = dict(QuoteLine.RecordType.choices)
     columns = [
-        Column("article", label=_("Article"), width="11ch", visible_for="N"),
+        Column("article", label=_("Article"), width="11ch", visible_for="N", hide_below="44rem"),
         Column("description", shrinkable=True),
-        Column("unit_type", label=_("Type"), width="6ch", visible_for="N", show_value=True),
-        Column("unit", label=_("Unit"), width="6ch", visible_for="N"),
-        Column("quantity", label=_("Qty"), width="8ch", visible_for="N"),
-        Column("unit_price", label=_("Price"), width="10ch", visible_for="N"),
+        Column("unit_type", label=_("Type"), width="6ch", visible_for="N", show_value=True, hide_below="38rem"),
+        Column("unit", label=_("Unit"), width="6ch", visible_for="N", hide_below="32rem"),
+        Column("quantity", label=_("Qty"), width="8ch", visible_for="N", hide_below="24rem"),
+        Column("unit_price", label=_("Price"), width="10ch", visible_for="N", hide_below="28rem"),
         Computed("amount", label=_("Amount"), width="11ch", visible_for="N", subtotal=True, total=True),
     ]
 

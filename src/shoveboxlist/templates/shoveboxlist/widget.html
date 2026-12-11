@@ -1,4 +1,4 @@
-{% load i18n %}<div class="sbl{% if editing %} is-editing{% endif %}{% if prefs.density %} is-{{ prefs.density }}{% endif %}"
+{% load i18n %}<div class="sbl{% if editing %} is-editing{% endif %}{% if prefs.density %} is-{{ prefs.density }}{% endif %}{% if prefs.header_size %} head-{{ prefs.header_size }}{% endif %}"
      {% if prefs.theme %}data-sbl-theme="{{ prefs.theme }}"{% endif %}
      {% if prefs.mode %}data-sbl-mode="{{ prefs.mode }}"{% if prefs.theme == "bootstrap" %} data-bs-theme="{{ prefs.mode }}"{% endif %}{% endif %} id="{{ dom_id }}" role="treegrid"
      aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
@@ -9,7 +9,15 @@
      {% if message %}data-message="{{ message }}"{% endif %}
      {% if live_numbering %}data-numbering="dotted"{% endif %}
      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
-     style="--sbl-cols: {{ grid }}; --sbl-max-level: {{ max_level }};{% if indent %} --sbl-indent-base: {{ indent }};{% endif %}{% if prefs.height %} --sbl-max-height: {{ prefs.height }};{% endif %}">
+     style="--sbl-max-level: {{ max_level }};{% if indent %} --sbl-indent-base: {{ indent }};{% endif %}{% if prefs.height %} --sbl-max-height: {{ prefs.height }};{% endif %}">
+  <style>
+    #{{ dom_id }} :is(.sbl-head, .sbl-row, .sbl-foot) { --sbl-cols: {{ grid }}; }
+    {% for column in folding %}@container (max-width: {{ column.hide_below }}) {
+      #{{ dom_id }} :is(.sbl-head, .sbl-row, .sbl-foot) { --sbl-col-{{ column.name }}: 0px; }
+      #{{ dom_id }} .col-{{ column.name }} { visibility: hidden; padding: 0; }
+    }
+    {% endfor %}
+  </style>
   <div class="sbl-head" role="row">
     <div class="sbl-grip" role="columnheader"><span class="sbl-sr">{% translate "Level" %}</span></div>
     <div class="sbl-typecell" role="columnheader"><span class="sbl-sr">{% translate "Record type" %}</span></div>

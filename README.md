@@ -152,6 +152,12 @@ focus and scroll position back.
   ```
 - **Permissions**: override `has_permission(request, parent)` (view), `can_edit(request, parent)`
   (read-only when False) and/or `get_queryset(request, parent)`.
+- **Narrow screens**: `Column(..., hide_below="36rem")` folds a column away when the list is
+  narrower (CSS container queries), so the list fits a smartphone; on narrow lists the steps
+  and the number column also get smaller.
+- **Popup editor**: `edit_form` is any ModelForm. For django-crispy-forms set
+  `dialog_template = "shoveboxlist/dialog_crispy.html"` and give the form a `FormHelper` with
+  `form_tag = False` (or none: then `|crispy` is used); or point `dialog_template` at your own.
 - **Editing**: every editable column is saved on its own (`modelform_factory` with that one field,
   so model validation applies). `Column(..., editable=False)` makes a column read-only; the popup
   uses `edit_form` or, by default, the record type plus the editable columns.
@@ -189,7 +195,8 @@ the header.
 
 ## Settings (per user)
 
-*Settings…* in the menu opens a popup with the height of the list, the density (normal,
+*Settings…* in the menu opens a popup with the height of the list, the size of the column
+titles, the density (normal,
 compact, or touch: larger records, grips and buttons, long-press opens the menu), the
 language, light/dark and the theme. Every setting defaults to "as the environment": the
 active Django language, the page's Bootstrap theme and colour mode or the system's, and

@@ -482,6 +482,7 @@
     if (!template) return null;
     const m = document.createElement("div");
     m.className = "sbl-menu sbl-contextmenu";
+    m.dataset.list = list.id;
     m.setAttribute("role", "menu");
     m.hidden = true;
     m.append(template.content.cloneNode(true));
@@ -690,6 +691,60 @@
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && drag?.active) endDrag(false);
   });
+
+  // ================================================================ tooltips
+  // The browser's own title tooltips are small and ignore the page zoom. Titles in
+  // the list, its menu and popup are shown by the page instead, in the list's font.
+  const TIPPABLE = `${LIST} [title], .sbl-menu [title], .sbl-dialog [title]`;
+  let tip = null;
+  let tipTimer = null;
+  let tipFor = null;
+
+  function hideTip() {
+    clearTimeout(tipTimer);
+    if (tip) tip.hidden = true;
+    tipFor = null;
+  }
+
+  function showTip(element) {
+    const text = element.dataset.sblTip;
+    if (!text) return;
+    if (!tip) {
+      tip = document.createElement("div");
+      tip.className = "sbl-tip";
+      tip.setAttribute("role", "tooltip");
+      document.body.append(tip);
+    }
+    const list = element.closest(LIST) || document.getElementById(element.closest("[data-list]")?.dataset.list);
+    skin(tip, list);
+    tip.textContent = text;
+    tip.hidden = false;
+    const box = element.getBoundingClientRect();
+    const size = tip.getBoundingClientRect();
+    let top = box.bottom + 6;
+    if (top + size.height > window.innerHeight - 4) top = box.top - size.height - 6;
+    const left = Math.max(4, Math.min(box.left, window.innerWidth - size.width - 4));
+    tip.style.top = `${Math.max(4, top)}px`;
+    tip.style.left = `${left}px`;
+  }
+
+  document.addEventListener("pointerover", (event) => {
+    const element = event.target.closest?.(`${TIPPABLE}, [data-sbl-tip]`);
+    if (!element || element === tipFor) return;
+    if (element.hasAttribute("title")) {
+      element.dataset.sblTip = element.getAttribute("title");
+      element.removeAttribute("title");        // no native tooltip on top of ours
+    }
+    hideTip();
+    if (event.pointerType === "touch") return;
+    tipFor = element;
+    tipTimer = setTimeout(() => showTip(element), 450);
+  });
+  document.addEventListener("pointerout", (event) => {
+    if (tipFor && !tipFor.contains(event.relatedTarget)) hideTip();
+  });
+  ["pointerdown", "keydown", "scroll", "wheel"].forEach((type) =>
+    document.addEventListener(type, hideTip, { capture: true, passive: true }));
 
   // Public hook (and for your own code).
   window.shoveboxlist = {

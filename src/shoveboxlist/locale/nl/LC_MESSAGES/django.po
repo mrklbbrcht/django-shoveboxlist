@@ -257,6 +257,15 @@ msgstr "Licht"
 msgid "Dark"
 msgstr "Donker"
 
+msgid "As the records"
+msgstr "Zoals de records"
+
+msgid "Smaller"
+msgstr "Kleiner"
+
+msgid "Larger"
+msgstr "Groter"
+
 msgid "Normal"
 msgstr "Normaal"
 
@@ -280,6 +289,9 @@ msgstr "Dichtheid"
 
 msgid "Touch: larger records, grips and buttons; long-press opens the menu."
 msgstr "Aanraken: grotere records, grips en knoppen; lang drukken opent het menu."
+
+msgid "Size of the column titles"
+msgstr "Grootte van de kolomtitels"
 
 msgid "Language"
 msgstr "Taal"

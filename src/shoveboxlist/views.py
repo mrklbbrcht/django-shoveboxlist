@@ -176,9 +176,8 @@ class TypeView(ShoveboxView):
 
 
 class EditView(ShoveboxView):
-    """The popup editor (double-click a record): GET the form, POST to save."""
-
-    template_name = "shoveboxlist/dialog.html"
+    """The popup editor (double-click a record): GET the form, POST to save.
+    The form is ShoveboxConfig.edit_form, the template ShoveboxConfig.dialog_template."""
 
     def get(self, request, parent_pk, pk):
         item = self.get_item(pk)
@@ -213,7 +212,7 @@ class EditView(ShoveboxView):
             "action": self.request.path,
             "title": str(item) or self.config.types.get(self.config.type_of(item), ""),
         }
-        return TemplateResponse(self.request, self.template_name, context, status=status)
+        return TemplateResponse(self.request, self.config.dialog_template, context, status=status)
 
 
 # --- structure (phase 3) ------------------------------------------------------------
