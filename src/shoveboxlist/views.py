@@ -124,16 +124,18 @@ class FieldView(ShoveboxView):
 
     def error_cell(self, context, pk, field, form):
         """The edited cell again, with the rejected value and the error message."""
-        posted = self.request.POST.get(field, "")
         error = " ".join(form.errors.get(field, [])) or " ".join(form.non_field_errors())
         for row in context["rows"]:
             if row.pk != pk:
                 continue
             for cell in row.cells:
                 if cell.column.name == field:
-                    options = [(v, label, v == posted) for v, label, _ in cell.options]
-                    cell = replace(cell, css=f"{cell.css} has-error", value=posted,
-                                   options=options, error=error)
+                    # the rejected input as the user typed it, in the form's own widget
+                    posted = form[field].data
+                    widget = self.config.cell_widget(
+                        self.config.editing_form(), cell.column, posted,
+                        row_id=row.dom_id, cell_id=cell.dom_id, base=context["urls"]["base"], pk=pk)
+                    cell = replace(cell, css=f"{cell.css} has-error", widget=widget, error=error)
                     return {"cell": cell, "row": row}
         return None
 

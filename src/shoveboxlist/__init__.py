@@ -1,6 +1,6 @@
 """django-shoveboxlist: a hierarchical list widget combining table and tree."""
 
-__version__ = "2.0.0b1"
+__version__ = "2.0.0b2"
 __all__ = ["ShoveboxConfig", "Column", "Computed", "dotted"]
 
 

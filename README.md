@@ -72,10 +72,10 @@ IP>:8000/` there.
 Requirements: Python 3.10+, Django 5.2 or 6.0, `django.contrib.auth` and sessions.
 Optional: `xlsxwriter` (Excel export), `django-crispy-forms` (popup editor layout).
 
-**1. Install and migrate.** Until it is on PyPI:
+**1. Install and migrate.** Version 2 is a pre-release on PyPI, so add `--pre`:
 
 ```bash
-pip install "git+https://github.com/mrklbbrcht/django-shoveboxlist.git"
+pip install --pre django-shoveboxlist
 ```
 
 Add `"shoveboxlist"` to `INSTALLED_APPS` and run `python manage.py migrate`. The app has three
@@ -107,27 +107,53 @@ class QuoteLine(ShoveboxItem):
         return self.quantity * self.unit_price
 ```
 
-**3. The list**, described in one class:
+**3. A form** — the single source for editing. Its widgets render the cells of the list,
+its fields and `clean_<field>()` methods validate every autosave, its labels are the column
+titles, and it is the popup editor:
 
 ```python
-from django.utils.translation import gettext_lazy as _
+from django import forms
+
+
+class QuoteLineForm(forms.ModelForm):
+    class Meta:
+        model = QuoteLine
+        fields = ["recordtype", "description", "quantity", "unit_price"]
+        labels = {"quantity": _("Qty"), "unit_price": _("Price")}
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}   # one line high in the list
+
+    def clean_quantity(self):
+        if self.cleaned_data["quantity"] < 0:
+            raise forms.ValidationError(_("The quantity cannot be negative."))
+        return self.cleaned_data["quantity"]
+```
+
+Any widget works in a cell: dates, checkboxes, foreign keys (their choices are read once per
+list), your own. Without a form, one is generated from the editable columns.
+
+**4. The list**, described in one class:
+
+```python
 from shoveboxlist import Column, Computed, ShoveboxConfig
 
 
 class QuoteLines(ShoveboxConfig):
     model = QuoteLine
     parent_field = "quote"
+    form = QuoteLineForm
     types = dict(QuoteLine.RecordType.choices)
     columns = [
-        Column("description", shrinkable=True),                           # every record type
-        Column("quantity", label=_("Qty"), width="8ch", visible_for="N", hide_below="30rem"),
-        Column("unit_price", label=_("Price"), width="10ch", visible_for="N", hide_below="36rem"),
+        Column("description", shrinkable=True),                     # every record type
+        Column("quantity", width="8ch", visible_for="N", hide_below="30rem"),
+        Column("unit_price", width="10ch", visible_for="N", hide_below="36rem"),
         Computed("amount", label=_("Amount"), width="11ch", visible_for="N",
-                 subtotal=True, total=True),                              # sums on titles + total
+                 subtotal=True, total=True),                        # sums on titles + total
     ]
 ```
 
-**4. URLs and template.**
+A column that is not in the form is shown but not edited.
+
+**5. URLs and template.**
 
 ```python
 # urls.py
@@ -160,7 +186,8 @@ pages already load htmx. If you include the URLs inside an app namespace, tell t
 | `numbering` | `dotted` | `f(path, item) -> str`; `path` is a tuple such as `(1, 2, 3)` |
 | `number_label`, `number_width` | `"#"`, `"9ch"` | the number column |
 | `indent` | `"1.5rem"` | one step of indentation |
-| `edit_form` | editable columns | ModelForm of the popup editor |
+| `form` | generated from the editable columns | the ModelForm behind the cells, the autosave and the popup |
+| `edit_form` | `form` | another ModelForm for the popup only |
 | `dialog_template` | `shoveboxlist/dialog.html` | `shoveboxlist/dialog_crispy.html` for crispy-forms |
 | `print_template` | `shoveboxlist/print.html` | what *Print…* shows (a stub; see [Printing](#printing)) |
 | `default_preferences` | `{}` | settings a user starts with, e.g. `{"width": "custom", "custom_width": "1100"}` |
@@ -176,13 +203,13 @@ related objects), `environment_theme(request)`, `client_messages()` (texts of th
 
 | Option | Meaning |
 | --- | --- |
-| `label` | column title (default: the field's `verbose_name`); use `gettext_lazy` |
+| `label` | column title (default: the form's label, else the field's `verbose_name`); use `gettext_lazy` |
 | `width` | CSS width, e.g. `"10ch"` |
 | `shrinkable` | takes the remaining width and absorbs the indentation; one per list |
 | `visible_for` | record types that show the column, e.g. `"NT"`; default all |
 | `hide_below` | fold the column away when the list is narrower, e.g. `"36rem"` |
 | `align`, `decimals` | right-aligned numbers by default; decimals from the field |
-| `show_value` | for choice fields: show the stored value instead of the label |
+| `show_value` | for choice fields: show the stored value (a short code) instead of the label in the list; the popup keeps the labels |
 | `editable` | `False` for a read-only column |
 | `subtotal`, `total` | branch sums on records with children; grand total in the footer |
 
@@ -270,7 +297,7 @@ pasted block, subtotals) is plain Python in `tree.py`, without Django. The scrip
 what must react without a round trip: live shoving, selection, drag & drop, the context menu,
 keys, tooltips. Undo stores a snapshot of the lists involved before each change.
 
-| Endpoint (under the list's URL) | |
+| Endpoint (under the list's URL) | What |
 | --- | --- |
 | `GET ""` | the whole list |
 | `POST <pk>/field/<name>/`, `<pk>/level/`, `<pk>/type/`, `<pk>/toggle/` | one record |
@@ -283,6 +310,7 @@ keys, tooltips. Undo stores a snapshot of the lists involved before each change.
 ```bash
 python -m pytest tests/                  # the Django-free core (tree.py)
 cd demo && python manage.py test kitchen # the views, with the demo app
+python manage.py sbl_benchmark --records 200 1000   # time rendering a whole list
 ```
 
 Layout: `src/shoveboxlist/` (the app), `demo/` (a project with the kitchen quote),
