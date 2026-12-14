@@ -30,6 +30,7 @@ from django.utils.translation import gettext_lazy
 from . import fastwidgets, prefs
 from .tree import (
     branch_indices, build_tree, delete_records, dotted, fit_block, move_block, normalize_levels, shove,
+    shove_many,
 )
 
 _registry: dict[str, type["ShoveboxConfig"]] = {}
@@ -470,14 +471,24 @@ class ShoveboxConfig:
         item.save(update_fields=[*fields, cls.version_field])
 
     @classmethod
-    def set_level(cls, request, parent, item, level: int, with_children: bool = True) -> None:
-        """Shove ``item`` to ``level`` and store every level that changed."""
+    def set_level(cls, request, parent, item, level: int, with_children: bool = True,
+                  together=None) -> None:
+        """Shove ``item`` to ``level`` and store every level that changed.
+
+        ``together``: pks of other records (the selection) that move by the same
+        number of levels as ``item``."""
         with transaction.atomic():
             items = list(cls.get_queryset(request, parent).select_for_update())
             levels = [getattr(i, cls.level_field) for i in items]
             index = next(n for n, i in enumerate(items) if i.pk == item.pk)
-            new_levels = shove(levels, index, level, with_children=with_children,
-                               max_level=cls.max_level)
+            others = {pk for pk in (together or []) if pk != item.pk}
+            if others:
+                indices = [n for n, i in enumerate(items) if i.pk in others or n == index]
+                new_levels = shove_many(levels, indices, level - levels[index],
+                                        with_children=with_children, max_level=cls.max_level)
+            else:
+                new_levels = shove(levels, index, level, with_children=with_children,
+                                   max_level=cls.max_level)
             cls._store_levels(items, new_levels)
 
     @classmethod

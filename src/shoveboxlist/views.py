@@ -141,7 +141,8 @@ class FieldView(ShoveboxView):
 
 
 class LevelView(ShoveboxView):
-    """POST level=<n> [only=1]: shove a record (with its branch, unless only=1)."""
+    """POST level=<n> [only=1] [ids=<pk,pk,...>]: shove a record (with its branch,
+    unless only=1); the records in ids (the selection) move by as many levels."""
 
     def post(self, request, *args, **kwargs):
         return self.undoable(_("Shove"), lambda: self.change(request, *args, **kwargs))
@@ -155,7 +156,9 @@ class LevelView(ShoveboxView):
         except (KeyError, ValueError):
             return HttpResponseBadRequest(_("The level must be a number."))
         only = request.POST.get("only") in ("1", "true", "on")
-        self.config.set_level(request, self.parent, item, level, with_children=not only)
+        together = parse_pks(request.POST.get("ids", ""))
+        self.config.set_level(request, self.parent, item, level, with_children=not only,
+                              together=together)
         return self.widget()
 
 

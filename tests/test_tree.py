@@ -158,3 +158,28 @@ def test_delete_moves_children_up():
     # delete a title and its sub-title: grandchildren move up two levels
     assert delete_records(SECTIONS, [0, 1]) == ([2, 3, 4, 5, 6], [0, 0, 0, 1, 1])
     assert delete_records([0, 1], [1]) == ([0], [0])
+
+
+from tree import shove_many  # noqa: E402
+
+
+def test_shove_many_moves_every_selected_record():
+    #         0  1  2  3  4  5
+    levels = [0, 1, 1, 1, 0, 1]
+    # 1.2 and 1.3 one level right: both become children of 1.1
+    assert shove_many(levels, [2, 3], 1) == [0, 1, 2, 2, 0, 1]
+
+
+def test_shove_many_does_not_move_a_selected_child_twice():
+    levels = [0, 0, 1, 1, 0]
+    # the title (1) and its child (2) both selected, to the right: the child moves once
+    assert shove_many(levels, [1, 2], 1) == [0, 1, 2, 2, 0]
+    # to the left as well
+    assert shove_many([0, 1, 2, 2, 1], [1, 2], -1) == [0, 0, 1, 1, 1]
+
+
+def test_shove_many_only_the_records_and_level_rule():
+    # without children: the selected records move, the others stay where the rule allows
+    assert shove_many([0, 1, 1, 2, 1], [2, 4], 1, with_children=False) == [0, 1, 2, 2, 2]
+    # the first record never leaves level 0
+    assert shove_many([0, 0, 0], [0, 1, 2], 1) == [0, 1, 1]
