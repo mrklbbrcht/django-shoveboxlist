@@ -212,3 +212,34 @@ def delete_records(levels: Sequence[int], indices: Iterable[int]) -> tuple[list[
             j += 1
     kept = [i for i in range(len(levels)) if i not in doomed]
     return kept, normalize_levels([adjusted[i] for i in kept])
+
+
+def shove_many(
+    levels: Sequence[int],
+    indices: Iterable[int],
+    delta: int,
+    *,
+    with_children: bool = True,
+    max_level: int | None = None,
+) -> list[int]:
+    """Shove several records by the same number of levels (``delta``).
+
+    Records are handled from top to bottom. With ``with_children`` (and always when
+    moving left) a selected record inside the branch of another selected record
+    already moves with it and is not shoved a second time. The level rule holds
+    for the result.
+    """
+    levels = list(levels)
+    original = list(levels)
+    moving_until = -1          # index up to which rows already moved with a branch
+    for index in sorted(set(indices)):
+        if index <= moving_until:
+            continue
+        levels = shove(levels, index, levels[index] + delta,
+                       with_children=with_children, max_level=max_level)
+        if with_children or delta < 0:
+            j = index + 1
+            while j < len(original) and original[j] > original[index]:
+                j += 1
+            moving_until = j - 1
+    return levels

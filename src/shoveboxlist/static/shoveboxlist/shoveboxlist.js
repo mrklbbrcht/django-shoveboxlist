@@ -100,34 +100,57 @@
     }
   };
 
+  /** The records that shove together with ``row``: the selection, when ``row`` is in it. */
+  function shovingTogether(list, row) {
+    const selected = selectionOf(list);
+    return selected.size > 1 && selected.has(row.dataset.pk) ? selected : new Set([row.dataset.pk]);
+  }
+
   function previewShove(range) {
     const row = range.closest(ROW);
     const list = row.closest(LIST);
     const max = Number(list.dataset.maxLevel);
     const only = document.getElementById(`${row.id}-only`)?.value === "1";
-    const original = levelOf(row);
-
-    // Level rule: at most one deeper than the record above.
-    let previous = row.previousElementSibling;
-    while (previous && !previous.matches(ROW)) previous = previous.previousElementSibling;
-    const ceiling = previous ? Number(previous.style.getPropertyValue("--level") || levelOf(previous)) + 1 : 0;
-    const level = Math.max(0, Math.min(Number(range.value), ceiling, max));
-    if (Number(range.value) !== level) range.value = level;
-    row.style.setProperty("--level", level);
-
-    // The branch follows (always when moving left, see tree.shove).
-    const delta = level - original;
+    const together = shovingTogether(list, row);
+    const delta = Number(range.value) - levelOf(row);
     const moveChildren = !only || delta < 0;
-    for (const next of rowsAfter(row)) {
-      if (levelOf(next) <= original) break;
-      const shifted = moveChildren ? levelOf(next) + delta : levelOf(next);
-      const shown = Math.max(0, Math.min(shifted, max));
-      next.style.setProperty("--level", shown);
-      const grip = next.querySelector(".sbl-shove");
-      if (grip) grip.value = shown;   // keep each grip on its record
+
+    // One pass from top to bottom, as tree.shove_many on the server: every selected
+    // record moves by delta, with its branch (always when moving left); a selected
+    // record inside a moving branch moves once; the level rule clamps every record.
+    let previous = -1;           // level shown for the record above
+    let branchFrom = null;       // original level of the branch now moving
+    for (const r of list.querySelectorAll(ROW)) {
+      const original = levelOf(r);
+      let level = original;
+      if (branchFrom !== null && original > branchFrom) {
+        if (moveChildren) level = original + delta;
+      } else {
+        branchFrom = null;
+        if (together.has(r.dataset.pk)) {
+          level = original + delta;
+          branchFrom = original;
+        }
+      }
+      level = Math.max(0, Math.min(level, previous + 1, max));
+      r.style.setProperty("--level", level);
+      const grip = r.querySelector(".sbl-shove");
+      if (grip && grip !== range) grip.value = level;   // keep each grip on its record
+      previous = level;
     }
+    range.value = row.style.getPropertyValue("--level");
     previewNumbers(list);
   }
+
+  // Send the selection along when a selected record is shoved.
+  document.addEventListener("htmx:configRequest", (event) => {
+    const range = event.detail.elt;
+    if (!range?.matches?.(".sbl-shove")) return;
+    const row = range.closest(ROW);
+    const together = shovingTogether(row.closest(LIST), row);
+    if (together.size > 1) event.detail.parameters.ids = [...together].join(",");
+  });
+
 
   /** Live preview of the default numbering (1, 1.1, 1.1.2) while shoving.
    *  The server sends the real numbers when the grip is released. */

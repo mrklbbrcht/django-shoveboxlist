@@ -235,6 +235,7 @@ Every change is saved immediately. Right-click (long-press on touch screens) for
 | Edit a field | click and type; saved when you leave the field | Tab / Enter |
 | Shove (with what is under it) | drag the grip sideways | Alt+← / Alt+→ |
 | Shove only the record | Shift + drag | Shift+Alt+← / → |
+| Shove the selection | select (Ctrl/⌘+click), then shove one of them | the same |
 | Next record type | the round button | Alt+T |
 | Popup editor | double-click | Alt+Enter |
 | Move (with branch) | drag the number up or down | Alt+↑ / Alt+↓ |

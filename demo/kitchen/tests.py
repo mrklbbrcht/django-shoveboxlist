@@ -596,3 +596,40 @@ class FastWidgetTests(TestCase):
         self.assertIsNone(fastwidgets.make_renderer(grouped, "f", static))
         self.assertIsNone(fastwidgets.make_renderer(Tagged(), "f", static))
         self.assertIsNone(fastwidgets.make_renderer(forms.DateInput(), "f", static))
+
+
+class ShoveSelectionTests(TestCase):
+    """Shoving a selected record moves the whole selection by as many levels."""
+
+    def setUp(self):
+        self.quote = Quote.objects.create(description="Kitchen")
+        rows = [(0, "T", "Materials"), (1, "T", "Wood"), (2, "N", "Base"), (1, "T", "Metal"),
+                (2, "N", "Legs"), (0, "T", "Labour")]
+        self.lines = {
+            text: QuoteLine.objects.create(quote=self.quote, position=(n + 1) * 10, level=level,
+                                           recordtype=kind, description=text)
+            for n, (level, kind, text) in enumerate(rows)
+        }
+
+    def levels(self):
+        return [line.level for line in QuoteLine.objects.filter(quote=self.quote).order_by("position")]
+
+    def shove(self, text, level, ids, **extra):
+        line = self.lines[text]
+        url = reverse("kitchen:quotelines:level", kwargs={"parent_pk": self.quote.pk, "pk": line.pk})
+        data = {"level": level, "version": 0, "ids": ",".join(str(self.lines[t].pk) for t in ids), **extra}
+        return self.client.post(url, data)
+
+    def test_selection_moves_together_with_branches(self):
+        # Wood and Metal selected, Wood shoved one level to the left: both titles and their items
+        self.assertEqual(self.shove("Wood", 0, ["Wood", "Metal"]).status_code, 200)
+        self.assertEqual(self.levels(), [0, 0, 1, 0, 1, 0])
+
+    def test_without_selection_only_the_record_moves(self):
+        self.shove("Wood", 0, [])
+        self.assertEqual(self.levels(), [0, 0, 1, 1, 2, 0])
+
+    def test_selection_undone_in_one_step(self):
+        self.shove("Wood", 0, ["Wood", "Metal"])
+        self.client.post(reverse("kitchen:quotelines:undo", kwargs={"parent_pk": self.quote.pk}))
+        self.assertEqual(self.levels(), [0, 1, 2, 1, 2, 0])
