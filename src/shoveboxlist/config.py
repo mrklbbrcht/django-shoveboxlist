@@ -22,11 +22,12 @@ from django.shortcuts import get_object_or_404
 from django.urls import path, reverse
 from django.conf import settings
 from django.utils import formats
+from django.utils.safestring import mark_safe
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from . import prefs
+from . import fastwidgets, prefs
 from .tree import (
     branch_indices, build_tree, delete_records, dotted, fit_block, move_block, normalize_levels, shove,
 )
@@ -88,10 +89,12 @@ class Column:
         self.field: models.Field | None = None
         self.input_kind = "text"            # "text" | "number" | "select"
 
-    def bind(self, model: type[models.Model]) -> None:
+    def bind(self, model: type[models.Model], form_class: type[forms.BaseForm] | None = None) -> None:
         self.field = model._meta.get_field(self.name)
+        form_field = form_class.base_fields.get(self.name) if form_class else None
         if self.label is None:
-            self.label = capfirst(self.field.verbose_name)   # stays lazy: translated per request
+            # the form's label (Meta.labels), else the model's verbose_name; stays lazy
+            self.label = form_field.label if form_field and form_field.label else capfirst(self.field.verbose_name)
         numeric = isinstance(self.field, (models.DecimalField, models.IntegerField, models.FloatField))
         if self.align is None:
             self.align = "end" if numeric and not self.field.choices else "start"
@@ -167,7 +170,7 @@ class Computed(Column):
         super().__init__(name, **kwargs)
         self.func = func
 
-    def bind(self, model: type[models.Model]) -> None:
+    def bind(self, model: type[models.Model], form_class=None) -> None:
         if self.label is None:
             self.label = self.name.replace("_", " ").capitalize()
 
@@ -188,6 +191,7 @@ class Cell:
     dom_id: str = ""
     derived: bool = False    # computed or subtotal: refreshed out-of-band after an edit
     error: str = ""
+    widget: str = ""         # the rendered input of an editable cell
 
 
 @dataclass
@@ -231,7 +235,11 @@ class ShoveboxConfig:
     number_width = "9ch"
     indent = "1.5rem"
     numbering: Callable = staticmethod(dotted)   # f(path, item) -> str
-    edit_form: type[forms.ModelForm] | None = None  # popup form; default: the editable columns
+    # The single source for editing: its widgets render the cells, its fields and
+    # clean_<field>() methods validate the autosave, and it is the popup editor (with
+    # a crispy FormHelper if you like). Default: generated from the editable columns.
+    form: type[forms.ModelForm] | None = None
+    edit_form: type[forms.ModelForm] | None = None  # another form for the popup only (default: form)
     template_name = "shoveboxlist/widget.html"
     dialog_template = "shoveboxlist/dialog.html"
     print_template = "shoveboxlist/print.html"     # what "Print…" shows: a stub, see README   # popup editor; "shoveboxlist/dialog_crispy.html" uses crispy-forms
@@ -253,8 +261,12 @@ class ShoveboxConfig:
             return
         if cls.model is None or cls.parent_field is None:
             raise TypeError(f"{cls.__name__} needs both 'model' and 'parent_field'.")
+        cls._row_form = None
+        form_class = cls.form
         for column in cls.columns:
-            column.bind(cls.model)
+            column.bind(cls.model, form_class)
+            if form_class is not None and column.editable and column.name not in form_class.base_fields:
+                column.editable = False      # not in the form: shown, not edited
         cls._bound = True
 
     @classmethod
@@ -341,19 +353,101 @@ class ShoveboxConfig:
         cls.prepare()
         return [c for c in cls.columns if c.editable]
 
+    _row_form = None
+
+    @classmethod
+    def row_form(cls) -> type[forms.ModelForm]:
+        """The form behind the cells: ``form``, else one generated from the editable columns."""
+        cls.prepare()
+        if cls.form is not None:
+            return cls.form
+        if cls._row_form is None:
+            names = [c.name for c in cls.columns if c.editable]
+            cls._row_form = forms.modelform_factory(cls.model, fields=names)
+        return cls._row_form
+
     @classmethod
     def field_form(cls, name: str) -> type[forms.ModelForm]:
-        """A ModelForm for one field: validates and saves just that column."""
+        """A form for one field, derived from row_form(): it keeps that form's widgets,
+        field definitions and clean_<field>() method; clean() sees only this field."""
         if name not in {c.name for c in cls.editable_columns()}:
             raise LookupError(name)
-        return forms.modelform_factory(cls.model, fields=[name])
+        return forms.modelform_factory(cls.model, form=cls.row_form(), fields=[name])
+
+    @staticmethod
+    def _cell_attrs(widget, column) -> dict:
+        """Attributes every cell of this column gets, whatever the record."""
+        classes = [widget.attrs.get("class", ""), "sbl-input"]
+        attrs = {
+            "aria-label": str(column.label),
+            "autocomplete": "off",
+            "hx-trigger": "change",
+            "hx-swap": "none",
+        }
+        if isinstance(widget, forms.Textarea):
+            attrs["rows"] = 1                      # one line in the list (see "long texts")
+            classes.append("sbl-textarea")
+        if getattr(widget, "input_type", None) == "checkbox":
+            classes.append("sbl-checkbox")
+        attrs["class"] = " ".join(c for c in classes if c)
+        return attrs
+
+    @staticmethod
+    def _record_attrs(column, *, row_id: str, cell_id: str, base: str, pk) -> dict:
+        """Attributes that differ per record."""
+        return {
+            "id": f"{cell_id}-in",
+            "hx-post": f"{base}{pk}/field/{column.name}/",
+            "hx-include": f"#{row_id}-v",
+        }
+
+    @classmethod
+    def cell_widget(cls, form, column, value, *, row_id: str, cell_id: str, base: str, pk,
+                    fast: bool = True) -> str:
+        """The input of one cell: the form field's own widget, with the attributes the
+        list needs (id, label, class, htmx autosave). Standard widgets take the fast
+        path (fastwidgets.py, same HTML), others widget.render()."""
+        field = form.fields[column.name]
+        widget = field.widget
+        prepared = field.prepare_value(value)
+        record = cls._record_attrs(column, row_id=row_id, cell_id=cell_id, base=base, pk=pk)
+        renderers = getattr(form, "_sbl_fast", None)
+        if renderers is None:
+            renderers = form._sbl_fast = {}
+        if fast:
+            if column.name not in renderers:
+                renderers[column.name] = fastwidgets.make_renderer(
+                    widget, column.name, cls._cell_attrs(widget, column))
+            renderer = renderers[column.name]
+            if renderer is not None:
+                return mark_safe(renderer(prepared, record))
+        attrs = {**cls._cell_attrs(widget, column), **record}
+        return mark_safe(widget.render(column.name, prepared, attrs=attrs, renderer=form.renderer))
+
+    @classmethod
+    def editing_form(cls):
+        """One unbound row form for rendering a whole list. Choices of foreign keys are
+        read once here, not once per record."""
+        form = cls.row_form()()
+        for field in form.fields.values():
+            if isinstance(field, forms.ModelChoiceField):
+                field.widget.choices = list(field.choices)
+        for column in cls.columns:
+            # show_value: the list shows the stored codes (narrow column), the popup the labels
+            field = form.fields.get(column.name)
+            if column.show_value and field is not None and hasattr(field.widget, "choices"):
+                field.widget.choices = [(value, value if value != "" else label)
+                                        for value, label in field.widget.choices]
+        return form
 
     @classmethod
     def popup_form(cls) -> type[forms.ModelForm]:
-        """The popup editor's form: edit_form, or the record type plus the editable
-        columns, with a resizable text area for the shrinkable column and long texts."""
+        """The popup editor's form: edit_form, else form, else the record type plus the
+        editable columns, with a resizable text area for the shrinkable column and long texts."""
         if cls.edit_form is not None:
             return cls.edit_form
+        if cls.form is not None:
+            return cls.form
         columns = cls.editable_columns()
         names = [cls.type_field] + [c.name for c in columns]
         widgets = {
@@ -716,6 +810,8 @@ class ShoveboxConfig:
         )
 
         prefix = f"sbl-{cls.name}-{parent.pk}"
+        base_url = reverse(f"{cls.namespace()}:list", kwargs={"parent_pk": parent.pk})
+        form = cls.editing_form() if editing else None
         clip = cls.clipboard(request)
         cut_pks = set(clip["pks"]) if clip and clip["op"] == "cut" else set()
         rows = []
@@ -740,9 +836,9 @@ class ShoveboxConfig:
                                 dom_id=cell_id, derived=column.computed)
                     if editing and column.editable:
                         cell.editable = True
-                        cell.value = column.input_value(item)
-                        if column.input_kind == "select":
-                            cell.options = column.options(item)
+                        cell.widget = cls.cell_widget(
+                            form, column, column.field.value_from_object(item),
+                            row_id=row_id, cell_id=cell_id, base=base_url, pk=item.pk)
                     cells.append(cell)
                 else:
                     cells.append(Cell(column, "", False, f"{column.css} is-hidden", dom_id=cell_id))

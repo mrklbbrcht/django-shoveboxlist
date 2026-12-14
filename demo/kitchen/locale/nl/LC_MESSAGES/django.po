@@ -58,3 +58,6 @@ msgstr "Prijs"
 
 msgid "Amount"
 msgstr "Bedrag"
+
+msgid "The quantity cannot be negative."
+msgstr "Het aantal kan niet negatief zijn."

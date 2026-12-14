@@ -319,16 +319,16 @@ class Phase4Tests(TestCase):
 
     def test_toggle_hides_and_shows_the_branch(self):
         response = self.client.post(self.url("toggle", pk=self.pk("Materials")))
-        self.assertNotContains(response, '>Base</textarea>')
+        self.assertNotContains(response, 'Base</textarea>')
         self.assertContains(response, 'aria-expanded="false"')
         response = self.client.post(self.url("toggle", pk=self.pk("Materials")))
-        self.assertContains(response, '>Base</textarea>')
+        self.assertContains(response, 'Base</textarea>')
 
     def test_toggle_all(self):
         response = self.client.post(self.url("toggle_all"), {"collapsed": "1"})
-        self.assertNotContains(response, '>Assembly</textarea>')
+        self.assertNotContains(response, 'Assembly</textarea>')
         response = self.client.post(self.url("toggle_all"), {"collapsed": "0"})
-        self.assertContains(response, '>Assembly</textarea>')
+        self.assertContains(response, 'Assembly</textarea>')
 
     def test_insert_after_collapsed_record_goes_behind_its_branch(self):
         self.client.post(self.url("toggle", pk=self.pk("Materials")), {"collapsed": "1"})
@@ -503,3 +503,96 @@ class LayoutTests(TestCase):
     def test_print_stub(self):
         url = reverse("kitchen:quotelines:print", kwargs={"parent_pk": self.quote.pk})
         self.assertContains(self.client.get(url), "README")
+
+
+class FormTests(TestCase):
+    """The config's form is the single source: cells, autosave validation, labels, popup."""
+
+    def setUp(self):
+        self.quote = Quote.objects.create(description="Kitchen")
+        self.line = QuoteLine.objects.create(quote=self.quote, position=10, level=0,
+                                             description="Door", quantity=2, unit_price="10.00")
+
+    def url(self, name, **kwargs):
+        kwargs["parent_pk"] = self.quote.pk
+        return reverse(f"kitchen:quotelines:{name}", kwargs=kwargs)
+
+    def test_cells_use_the_form_widgets(self):
+        content = self.client.get(self.url("list")).content.decode()
+        self.assertIn('step="0.01"', content)                 # NumberInput of a DecimalField
+        self.assertIn('<textarea name="description"', content)  # the form's Textarea, one row
+        self.assertIn('rows="1"', content)
+        self.assertIn('hx-post=', content)
+        self.assertIn(">FQ</option>", content)                # show_value: codes in the list
+
+    def test_column_titles_come_from_the_form(self):
+        self.assertContains(self.client.get(self.url("list")), ">Qty<")
+
+    def test_autosave_uses_clean_methods_of_the_form(self):
+        response = self.client.post(self.url("field", pk=self.line.pk, field="quantity"),
+                                    {"quantity": "-3", "version": 0})
+        self.assertEqual(response.status_code, 422)
+        self.assertContains(response, "cannot be negative", status_code=422)
+        self.line.refresh_from_db()
+        self.assertEqual(self.line.quantity, Decimal("2"))
+
+    def test_popup_is_the_form(self):
+        response = self.client.get(self.url("edit", pk=self.line.pk))
+        self.assertContains(response, "Fixed quantity")       # full labels in the popup
+        self.assertContains(response, 'rows="3"')
+
+
+class FastWidgetTests(TestCase):
+    """The fast path writes the same HTML as Django's own widget templates."""
+
+    def setUp(self):
+        self.quote = Quote.objects.create(description="Kitchen")
+
+    def test_cells_are_identical_on_both_paths(self):
+        QuoteLines.prepare()
+        tricky = ['Door <b>"oak"</b> & co', "", None, "line 1\nline 2"]
+        line = QuoteLine.objects.create(quote=self.quote, position=10, level=0, description="x",
+                                        quantity=Decimal("2.50"), unit_price=Decimal("1234.56"))
+        form = QuoteLines.editing_form()
+        ids = dict(row_id="r1", cell_id="r1-N-x", base="/q/1/lines/", pk=line.pk)
+        for column in QuoteLines.columns:
+            if not column.editable:
+                continue
+            values = [column.field.value_from_object(line)]
+            if column.name in ("article", "description"):
+                values += tricky
+            for value in values:
+                with self.subTest(column=column.name, value=value):
+                    fast = QuoteLines.cell_widget(form, column, value, **ids)
+                    slow = QuoteLines.cell_widget(form, column, value, **ids, fast=False)
+                    self.assertHTMLEqual(fast, slow)
+
+    def test_other_widgets(self):
+        from django import forms
+
+        from shoveboxlist import fastwidgets
+
+        class Tagged(forms.TextInput):   # a subclass: must use widget.render()
+            template_name = "django/forms/widgets/text.html"
+
+        cases = [
+            (forms.CheckboxInput(), [True, False, None, ""]),
+            (forms.EmailInput(attrs={"placeholder": "a@b"}), ["mark@example.com", None]),
+            (forms.URLInput(), ["https://example.com/?a=1&b=<2>"]),
+            (forms.NumberInput(attrs={"step": "0.01", "min": 0}), [Decimal("3.10"), 0, None]),
+            (forms.Select(choices=[("", "---"), ("a", "A & B"), (1, "One")]), ["a", 1, "", None, "zz"]),
+            (forms.Textarea(attrs={"rows": 3}), ["two\nlines <x>", "", None]),
+        ]
+        static = {"class": "sbl-input", "aria-label": "Field", "hx-swap": "none", "disabled": False}
+        dynamic = {"id": "c1-in", "hx-post": "/q/1/lines/5/field/f/"}
+        for widget, values in cases:
+            renderer = fastwidgets.make_renderer(widget, "f", static)
+            self.assertIsNotNone(renderer, widget)
+            for value in values:
+                with self.subTest(widget=type(widget).__name__, value=value):
+                    self.assertHTMLEqual(renderer(value, dynamic),
+                                         widget.render("f", value, attrs={**static, **dynamic}))
+        grouped = forms.Select(choices=[("Group", [("a", "A")])])
+        self.assertIsNone(fastwidgets.make_renderer(grouped, "f", static))
+        self.assertIsNone(fastwidgets.make_renderer(Tagged(), "f", static))
+        self.assertIsNone(fastwidgets.make_renderer(forms.DateInput(), "f", static))

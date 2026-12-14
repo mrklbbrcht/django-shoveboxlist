@@ -305,6 +305,12 @@ input.sbl-input[type="number"] { -moz-appearance: textfield; }
 input.sbl-input::-webkit-outer-spin-button,
 input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .sbl-cell:has(> .sbl-input) { padding: 0 0.2rem; overflow: visible; }
+/* other widgets of the form: checkboxes, dates, ... */
+.sbl-cell input.sbl-input[type="checkbox"],
+.sbl-cell input.sbl-input[type="radio"] { width: auto; margin: 0 auto; display: block; accent-color: var(--sbl-accent); }
+.sbl-cell input.sbl-input[type="date"],
+.sbl-cell input.sbl-input[type="time"],
+.sbl-cell input.sbl-input[type="datetime-local"] { color-scheme: inherit; }
 .sbl-cell.has-error .sbl-input { border-color: var(--sbl-danger); background: var(--sbl-danger-bg); }
 
 /* ---- popup editor and messages ---- */
