@@ -540,3 +540,59 @@ class FormTests(TestCase):
         response = self.client.get(self.url("edit", pk=self.line.pk))
         self.assertContains(response, "Fixed quantity")       # full labels in the popup
         self.assertContains(response, 'rows="3"')
+
+
+class FastWidgetTests(TestCase):
+    """The fast path writes the same HTML as Django's own widget templates."""
+
+    def setUp(self):
+        self.quote = Quote.objects.create(description="Kitchen")
+
+    def test_cells_are_identical_on_both_paths(self):
+        QuoteLines.prepare()
+        tricky = ['Door <b>"oak"</b> & co', "", None, "line 1\nline 2"]
+        line = QuoteLine.objects.create(quote=self.quote, position=10, level=0, description="x",
+                                        quantity=Decimal("2.50"), unit_price=Decimal("1234.56"))
+        form = QuoteLines.editing_form()
+        ids = dict(row_id="r1", cell_id="r1-N-x", base="/q/1/lines/", pk=line.pk)
+        for column in QuoteLines.columns:
+            if not column.editable:
+                continue
+            values = [column.field.value_from_object(line)]
+            if column.name in ("article", "description"):
+                values += tricky
+            for value in values:
+                with self.subTest(column=column.name, value=value):
+                    fast = QuoteLines.cell_widget(form, column, value, **ids)
+                    slow = QuoteLines.cell_widget(form, column, value, **ids, fast=False)
+                    self.assertHTMLEqual(fast, slow)
+
+    def test_other_widgets(self):
+        from django import forms
+
+        from shoveboxlist import fastwidgets
+
+        class Tagged(forms.TextInput):   # a subclass: must use widget.render()
+            template_name = "django/forms/widgets/text.html"
+
+        cases = [
+            (forms.CheckboxInput(), [True, False, None, ""]),
+            (forms.EmailInput(attrs={"placeholder": "a@b"}), ["mark@example.com", None]),
+            (forms.URLInput(), ["https://example.com/?a=1&b=<2>"]),
+            (forms.NumberInput(attrs={"step": "0.01", "min": 0}), [Decimal("3.10"), 0, None]),
+            (forms.Select(choices=[("", "---"), ("a", "A & B"), (1, "One")]), ["a", 1, "", None, "zz"]),
+            (forms.Textarea(attrs={"rows": 3}), ["two\nlines <x>", "", None]),
+        ]
+        static = {"class": "sbl-input", "aria-label": "Field", "hx-swap": "none", "disabled": False}
+        dynamic = {"id": "c1-in", "hx-post": "/q/1/lines/5/field/f/"}
+        for widget, values in cases:
+            renderer = fastwidgets.make_renderer(widget, "f", static)
+            self.assertIsNotNone(renderer, widget)
+            for value in values:
+                with self.subTest(widget=type(widget).__name__, value=value):
+                    self.assertHTMLEqual(renderer(value, dynamic),
+                                         widget.render("f", value, attrs={**static, **dynamic}))
+        grouped = forms.Select(choices=[("Group", [("a", "A")])])
+        self.assertIsNone(fastwidgets.make_renderer(grouped, "f", static))
+        self.assertIsNone(fastwidgets.make_renderer(Tagged(), "f", static))
+        self.assertIsNone(fastwidgets.make_renderer(forms.DateInput(), "f", static))
