@@ -129,7 +129,10 @@ class QuoteLineForm(forms.ModelForm):
 ```
 
 Any widget works in a cell: dates, checkboxes, foreign keys (their choices are read once per
-list), your own. Without a form, one is generated from the editable columns.
+list), your own. Without a form, one is generated from the editable columns. The standard
+widgets (text, number, e-mail, URL, text area, select, checkbox) are written by a fast path
+that produces the same HTML as Django's templates, so long lists stay quick; other widgets
+use their own templates.
 
 **4. The list**, described in one class:
 

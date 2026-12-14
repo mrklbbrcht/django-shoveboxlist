@@ -27,7 +27,7 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from . import prefs
+from . import fastwidgets, prefs
 from .tree import (
     branch_indices, build_tree, delete_records, dotted, fit_block, move_block, normalize_levels, shove,
 )
@@ -374,20 +374,14 @@ class ShoveboxConfig:
             raise LookupError(name)
         return forms.modelform_factory(cls.model, form=cls.row_form(), fields=[name])
 
-    @classmethod
-    def cell_widget(cls, form, column, value, *, row_id: str, cell_id: str, base: str, pk) -> str:
-        """The input of one cell: the form field's own widget, rendered with the
-        attributes the list needs (id, label, class, htmx autosave)."""
-        field = form.fields[column.name]
-        widget = field.widget
+    @staticmethod
+    def _cell_attrs(widget, column) -> dict:
+        """Attributes every cell of this column gets, whatever the record."""
         classes = [widget.attrs.get("class", ""), "sbl-input"]
         attrs = {
-            "id": f"{cell_id}-in",
             "aria-label": str(column.label),
             "autocomplete": "off",
-            "hx-post": f"{base}{pk}/field/{column.name}/",
             "hx-trigger": "change",
-            "hx-include": f"#{row_id}-v",
             "hx-swap": "none",
         }
         if isinstance(widget, forms.Textarea):
@@ -396,8 +390,39 @@ class ShoveboxConfig:
         if getattr(widget, "input_type", None) == "checkbox":
             classes.append("sbl-checkbox")
         attrs["class"] = " ".join(c for c in classes if c)
-        html = widget.render(column.name, field.prepare_value(value), attrs=attrs, renderer=form.renderer)
-        return mark_safe(html)
+        return attrs
+
+    @staticmethod
+    def _record_attrs(column, *, row_id: str, cell_id: str, base: str, pk) -> dict:
+        """Attributes that differ per record."""
+        return {
+            "id": f"{cell_id}-in",
+            "hx-post": f"{base}{pk}/field/{column.name}/",
+            "hx-include": f"#{row_id}-v",
+        }
+
+    @classmethod
+    def cell_widget(cls, form, column, value, *, row_id: str, cell_id: str, base: str, pk,
+                    fast: bool = True) -> str:
+        """The input of one cell: the form field's own widget, with the attributes the
+        list needs (id, label, class, htmx autosave). Standard widgets take the fast
+        path (fastwidgets.py, same HTML), others widget.render()."""
+        field = form.fields[column.name]
+        widget = field.widget
+        prepared = field.prepare_value(value)
+        record = cls._record_attrs(column, row_id=row_id, cell_id=cell_id, base=base, pk=pk)
+        renderers = getattr(form, "_sbl_fast", None)
+        if renderers is None:
+            renderers = form._sbl_fast = {}
+        if fast:
+            if column.name not in renderers:
+                renderers[column.name] = fastwidgets.make_renderer(
+                    widget, column.name, cls._cell_attrs(widget, column))
+            renderer = renderers[column.name]
+            if renderer is not None:
+                return mark_safe(renderer(prepared, record))
+        attrs = {**cls._cell_attrs(widget, column), **record}
+        return mark_safe(widget.render(column.name, prepared, attrs=attrs, renderer=form.renderer))
 
     @classmethod
     def editing_form(cls):
