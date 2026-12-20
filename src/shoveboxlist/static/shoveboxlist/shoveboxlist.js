@@ -2,8 +2,12 @@
  *
  * Only what has to react without a round trip lives here:
  *   - shoving: live feedback while the grip (an <input type=range>) moves,
- *     Alt+←/→ from anywhere in a record, Shift = without children;
- *   - selection: Ctrl/Cmd+click, Escape clears; re-applied after every swap;
+ *     Ctrl+←/→ or Alt+←/→ from anywhere in a record, Shift = without children;
+ *   - spreadsheet keys: ↑/↓, Enter/Shift+Enter, PageUp/PageDown, Ctrl+Home/End go to
+ *     another record in the same column; Ctrl+↑/↓ and Ctrl+Enter inside a long text;
+ *   - selection: Shift+↑/↓, Shift+click (number or grip), Ctrl/Cmd+click; a plain
+ *     arrow or Escape clears it (Escape in a field first undoes the typing);
+ *     re-applied after every swap;
  *   - the popup editor (<dialog>), opened by double-click or Alt+Enter;
  *   - Alt+T: next record type;
  *   - context menu, vertical drag & drop (grab the number), clipboard keys;
@@ -201,33 +205,316 @@
   const rowFor = (event) =>
     event.target.closest?.(ROW) ||
     (currentRow && !event.target.closest?.("input, select, textarea, dialog") ? document.getElementById(currentRow) : null);
+  const dialogOpen = () => Boolean(document.querySelector("dialog.sbl-dialog[open]"));
+
+  // ---- moving between records, as in a spreadsheet
+  // ↑/↓ (and Enter/Shift+Enter, PageUp/PageDown, Ctrl+Home/End) go to another record,
+  // in the same column. A column the record does not show is remembered: the next
+  // record that has it gets the focus there again.
+  const nav = { column: null, landed: null };
+
+  const columnOf = (element) => {
+    const cell = element?.closest?.(".sbl-cell");
+    return cell ? [...cell.classList].find((c) => c.startsWith("col-")) || null : null;
+  };
+
+  const usable = (element) =>
+    element && !element.disabled && element.type !== "hidden" &&
+    element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden";
+
+  /** The element in ``row`` that matches ``from`` (focused in another record). */
+  function counterpart(row, from) {
+    const column = (nav.landed === from && nav.column) || columnOf(from);
+    if (column) {
+      const input = row.querySelector(`.sbl-cell.${CSS.escape(column)}:not(.is-hidden) .sbl-input`);
+      if (usable(input)) return input;
+      return row;
+    }
+    if (!from || from === from.closest(ROW)) return row;
+    if (from.matches(".sbl-shove")) return row.querySelector(".sbl-shove") || row;
+    if (from.closest(".sbl-typecell")) { const b = row.querySelector("button.sbl-type"); return usable(b) ? b : row; }
+    if (from.closest(".sbl-num")) { const b = row.querySelector("button.sbl-twisty"); return usable(b) ? b : row; }
+    return row;
+  }
+
+  /** The part of the screen where a record of ``list`` can be seen. */
+  function scrollsItself(list) {
+    return list.scrollHeight > list.clientHeight + 1 && getComputedStyle(list).overflowY !== "visible";
+  }
+
+  /** Scroll the list (and the page) just enough to show ``row``, below the sticky header. */
+  function reveal(list, row) {
+    if (scrollsItself(list)) {
+      const box = list.getBoundingClientRect();
+      const head = list.querySelector(".sbl-head")?.getBoundingClientRect();
+      const foot = list.querySelector(".sbl-foot")?.getBoundingClientRect();
+      const top = Math.max(box.top, head ? head.bottom : box.top);
+      const bottom = Math.min(box.bottom, foot ? foot.top : box.bottom);
+      const r = row.getBoundingClientRect();
+      if (r.top < top) list.scrollTop -= top - r.top;
+      else if (r.bottom > bottom) list.scrollTop += r.bottom - bottom;
+    }
+    const r = row.getBoundingClientRect();
+    if (r.top < 0) window.scrollBy(0, r.top);
+    else if (r.bottom > window.innerHeight) window.scrollBy(0, r.bottom - window.innerHeight);
+  }
+
+  /** At the first or last record: pressing on scrolls on, one record at a time. */
+  function scrollOn(list, row, direction) {
+    const step = row.getBoundingClientRect().height || 24;
+    if (scrollsItself(list)) {
+      const before = list.scrollTop;
+      list.scrollTop += direction * step;
+      if (list.scrollTop !== before) return;
+    }
+    window.scrollBy(0, direction * step);
+  }
+
+  function focusIn(list, row, element) {
+    element.focus({ preventScroll: true });
+    if (element.matches("input[type=text], input[type=number], input:not([type])")) element.select?.();
+    else if (element.matches("textarea")) element.setSelectionRange(element.value.length, element.value.length);
+    reveal(list, row);
+  }
+
+  /** Records that fit in the visible part of the list (or the window), minus one. */
+  function pageSize(list, row) {
+    const height = scrollsItself(list) ? list.clientHeight : window.innerHeight;
+    return Math.max(1, Math.floor(height / (row.getBoundingClientRect().height || 24)) - 1);
+  }
+
+  /** Go from ``row`` to another record: ``by`` records further, or the first/last one. */
+  function goTo(list, row, from, { by = 0, to = null } = {}) {
+    const rows = rowsOf(list);
+    const at = rows.indexOf(row);
+    let index = to === "first" ? 0 : to === "last" ? rows.length - 1 : at + by;
+    index = Math.max(0, Math.min(rows.length - 1, index));
+    clearSelection(list);
+    if (index === at) {
+      if (by) scrollOn(list, row, Math.sign(by));
+      return;
+    }
+    const column = (nav.landed === from && nav.column) || columnOf(from);
+    const target = rows[index];
+    const element = counterpart(target, from);
+    focusIn(list, target, element);
+    nav.column = column;
+    nav.landed = element;
+  }
+
+  // ---- selecting with Shift: from the anchor (the record you were in) to the head.
+  const ranges = new Map();   // list id -> { anchor, head } (record pks)
+
+  function startRange(list, row) {
+    ranges.set(list.id, { anchor: row.dataset.pk, head: row.dataset.pk });
+  }
+
+  function clearSelection(list) {
+    selectionOf(list).clear();
+    applySelection(list);
+  }
+
+  function selectRange(list, anchorPk, headPk) {
+    const rows = rowsOf(list);
+    let a = rows.findIndex((r) => r.dataset.pk === anchorPk);
+    const h = rows.findIndex((r) => r.dataset.pk === headPk);
+    if (a < 0) a = h;
+    const [from, to] = a <= h ? [a, h] : [h, a];
+    selections.set(list.id, new Set(rows.slice(from, to + 1).map((r) => r.dataset.pk)));
+    ranges.set(list.id, { anchor: rows[a].dataset.pk, head: headPk });
+    applySelection(list);
+  }
+
+  /** Shift+↑ / Shift+↓: move the head of the selection one record. */
+  function extendBy(list, row, step) {
+    const rows = rowsOf(list);
+    let range = ranges.get(list.id);
+    if (!range || range.head !== row.dataset.pk || !rows.some((r) => r.dataset.pk === range.anchor)) {
+      range = { anchor: row.dataset.pk, head: row.dataset.pk };
+    }
+    const at = rows.indexOf(row);
+    const index = Math.max(0, Math.min(rows.length - 1, at + step));
+    selectRange(list, range.anchor, rows[index].dataset.pk);
+    if (index === at) scrollOn(list, row, step);
+    // The focus goes to the record itself, so Ctrl+C/X/V, Delete, … work on the selection.
+    rows[index].focus({ preventScroll: true });
+    reveal(list, rows[index]);
+  }
+
+  // A record that gets the focus (Tab, a click, …) becomes the new anchor; Shift+arrows
+  // and Shift+click move the focus themselves and keep the anchor.
+  let keepAnchor = false;
+  document.addEventListener("focusin", (event) => {
+    const row = event.target.closest?.(ROW);
+    const list = row?.closest(LIST);
+    if (!list || keepAnchor) return;
+    if (ranges.get(list.id)?.head !== row.dataset.pk) startRange(list, row);
+  });
+
+  // ---- Escape in a field: first the typed text goes back, then the selection.
+  const originals = new WeakMap();
+  const valueOf = (input) => (input.type === "checkbox" ? input.checked : input.value);
+  document.addEventListener("focusin", (event) => {
+    if (event.target.matches?.(".sbl-input")) originals.set(event.target, valueOf(event.target));
+  });
+
+  function revert(input) {
+    if (!originals.has(input) || valueOf(input) === originals.get(input)) return false;
+    if (input.type === "checkbox") input.checked = originals.get(input);
+    else input.value = originals.get(input);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    // A choice list or check box saves at once: save the old value again.
+    if (input.matches("select, input[type=checkbox]")) input.dispatchEvent(new Event("change", { bubbles: true }));
+    else input.select?.();
+    return true;
+  }
+
+  // ---- text with more lines: Ctrl+↑/↓ (Cmd on a Mac) moves through its lines,
+  // Ctrl+Enter (Cmd+Enter) starts a new line.
+  function moveLine(area, direction) {
+    const text = area.value;
+    const at = area.selectionStart;
+    const start = text.lastIndexOf("\n", at - 1) + 1;
+    const column = at - start;
+    let to;
+    if (direction < 0) {
+      if (start === 0) to = 0;
+      else {
+        const previous = text.lastIndexOf("\n", start - 2) + 1;
+        to = Math.min(previous + column, start - 1);
+      }
+    } else {
+      const end = text.indexOf("\n", at);
+      if (end < 0) to = text.length;
+      else {
+        const nextEnd = text.indexOf("\n", end + 1);
+        to = Math.min(end + 1 + column, nextEnd < 0 ? text.length : nextEnd);
+      }
+    }
+    area.setSelectionRange(to, to);
+  }
+
+  function newLine(area) {
+    area.focus();
+    if (!document.execCommand?.("insertText", false, "\n")) {
+      area.setRangeText("\n", area.selectionStart, area.selectionEnd, "end");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !document.querySelector("dialog.sbl-dialog[open]")) {
-      for (const list of document.querySelectorAll(LIST)) {
-        selectionOf(list).clear();
-        applySelection(list);
+    if (event.isComposing || event.defaultPrevented) return;
+    const target = event.target;
+    const inRow = target.closest?.(ROW);
+    const list = inRow?.closest(LIST);
+
+    if (event.key === "Escape") {
+      if (dialogOpen()) return;
+      if (target.matches?.(".sbl-input") && revert(target)) {
+        event.preventDefault();
+        return;
       }
+      for (const l of document.querySelectorAll(LIST)) clearSelection(l);
+      ranges.clear();
       return;
     }
     const row = rowFor(event);
-    if (!row) return;
+    if (!row || dialogOpen()) return;
 
-    if (event.target.matches(".sbl-shove") && event.key.startsWith("Arrow")) {
+    const ctrl = event.ctrlKey || event.metaKey;   // Cmd on a Mac
+    const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
+    const key = event.key;
+
+    // Shove: Ctrl+←/→ or Alt+←/→ (Option on a Mac), Shift = without what is under it.
+    // Not Cmd: on a Mac Cmd+←/→ keeps going to the start/end of the line.
+    if ((key === "ArrowRight" || key === "ArrowLeft") && (event.ctrlKey || event.altKey) && !event.metaKey) {
+      shoveBy(row, key === "ArrowRight" ? 1 : -1, event.shiftKey);
+      event.preventDefault();
+      return;
+    }
+    if (target.matches(".sbl-shove") && (key === "ArrowRight" || key === "ArrowLeft")) {
       setOnly(row, event.shiftKey);   // native range keys shove; Shift = without children
       return;
     }
-    if (!event.altKey) return;
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      shoveBy(row, event.key === "ArrowRight" ? 1 : -1, event.shiftKey);
+    if (event.altKey && !ctrl) {
+      if (key.toLowerCase() === "t" || event.code === "KeyT") {
+        row.querySelector(".sbl-type")?.click();
+        event.preventDefault();
+      } else if (key === "Enter") {
+        openEditor(row);
+        event.preventDefault();
+      }
+      return;    // Alt+↑/↓: move the record (structure keys below)
+    }
+
+    // From here on only keys pressed inside a record of a list.
+    if (!list) return;
+
+    if (key === "ArrowUp" || key === "ArrowDown") {
+      const step = key === "ArrowDown" ? 1 : -1;
+      if (ctrl && !event.altKey && !event.shiftKey) {
+        if (target.matches("textarea")) { moveLine(target, step); event.preventDefault(); }
+        return;
+      }
+      if (!plain) return;
+      event.preventDefault();   // no spinning numbers, no other choice, no shoving
+      if (event.shiftKey) extendBy(list, inRow, step);
+      else goTo(list, inRow, target, { by: step });
+    } else if ((key === "PageDown" || key === "PageUp") && plain && !event.shiftKey) {
       event.preventDefault();
-    } else if (event.key.toLowerCase() === "t" || event.code === "KeyT") {
-      row.querySelector(".sbl-type")?.click();
+      goTo(list, inRow, target, { by: (key === "PageDown" ? 1 : -1) * pageSize(list, inRow) });
+    } else if ((key === "Home" || key === "End") && ctrl && !event.altKey && !event.shiftKey) {
       event.preventDefault();
-    } else if (event.key === "Enter") {
-      openEditor(row);
+      goTo(list, inRow, target, { to: key === "Home" ? "first" : "last" });
+    } else if (key === "Enter") {
+      // Enter saves the field and goes to the next record, Shift+Enter to the previous one.
+      // On a button (record type, expand/collapse) Enter keeps pressing that button.
+      if (ctrl && !event.altKey && !event.shiftKey && target.matches("textarea")) {
+        newLine(target);
+        event.preventDefault();
+      } else if (plain && (target === inRow || target.matches(".sbl-input"))) {
+        event.preventDefault();
+        goTo(list, inRow, target, { by: event.shiftKey ? -1 : 1 });
+      }
+    } else if (key === "F4" && plain && !event.shiftKey && target.matches("select")) {
+      // Opens a choice list (Alt+↓ moves the record).
+      try { target.showPicker(); } catch (e) { /* not supported: Space still opens it */ }
       event.preventDefault();
     }
+  });
+
+  // Shift+click on the number or the grip of a record: select from the anchor to there.
+  // (Shift+dragging the grip still shoves only that record.)
+  let gripValue = null;
+  document.addEventListener("pointerdown", (event) => {
+    const row = event.target.closest?.(ROW);
+    const list = row?.closest(LIST);
+    if (!list) return;
+    gripValue = event.target.matches(".sbl-shove") ? event.target.value : null;
+    if (event.shiftKey && event.target.closest(".sbl-num, .sbl-shove")) {
+      keepAnchor = true;
+      setTimeout(() => { keepAnchor = false; }, 0);
+      if (!ranges.has(list.id) || !list.querySelector(`${ROW}[data-pk="${ranges.get(list.id).anchor}"]`)) {
+        const focused = document.activeElement?.closest?.(ROW);
+        startRange(list, focused && focused.closest(LIST) === list ? focused : row);
+      }
+    } else if (!event.shiftKey) {
+      startRange(list, row);
+    }
+  }, true);
+
+  document.addEventListener("click", (event) => {
+    if (!event.shiftKey || event.ctrlKey || event.metaKey) return;
+    const row = event.target.closest(ROW);
+    const list = row?.closest(LIST);
+    if (!list || !event.target.closest(".sbl-num, .sbl-shove") || event.target.closest("button")) return;
+    if (event.target.matches(".sbl-shove") && event.target.value !== gripValue) return;   // it was a shove
+    setOnly(row, false);
+    selectRange(list, ranges.get(list.id)?.anchor || row.dataset.pk, row.dataset.pk);
+    keepAnchor = true;
+    row.focus({ preventScroll: true });
+    keepAnchor = false;
+    event.preventDefault();
   });
 
   // Keep focus in the same record (and column) after the list is re-rendered.
@@ -652,7 +939,7 @@
 
   document.addEventListener("pointerdown", (event) => {
     const handle = event.target.closest(".sbl-num");
-    if (!handle || event.button !== 0 || event.ctrlKey || event.metaKey) return;
+    if (!handle || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const row = handle.closest(ROW);
     const list = row?.closest(LIST);
     if (!row || !isEditing(list)) return;

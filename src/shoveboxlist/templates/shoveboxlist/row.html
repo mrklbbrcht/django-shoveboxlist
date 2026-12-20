@@ -7,7 +7,7 @@
   <input type="hidden" id="{{ row.dom_id }}-only" name="only" value="">
   <input type="range" class="sbl-shove" id="{{ row.dom_id }}-level" name="level"
          min="0" max="{{ max_level }}" step="1" value="{{ row.level }}"
-         aria-label="{% blocktranslate with number=row.number %}Level of {{ number }}{% endblocktranslate %}" title="{% translate "Shove: drag, or Alt+←/→ (Shift: without what is under it)" %}"
+         aria-label="{% blocktranslate with number=row.number %}Level of {{ number }}{% endblocktranslate %}" title="{% translate "Shove: drag, or Ctrl+←/→ or Alt+←/→ (Shift: without what is under it)" %}"
          hx-post="{{ urls.base }}{{ row.pk }}/level/" hx-trigger="change"
          hx-include="#{{ row.dom_id }}-v, #{{ row.dom_id }}-only"
          hx-target="#{{ dom_id }}" hx-swap="outerHTML">

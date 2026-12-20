@@ -32,7 +32,7 @@ The widget itself uses only HTML, CSS and plain vanilla javascript (no javascrip
 
 ## Record types and their representation
 
-<br> Aside from the actual data, reports are typically broken down into different sections with corresponding headers to enhance human readibility. In order to treat section headers as well as other explanatory texts and comments in the same data tables and lists as the actual data and represent them , a multi-state button is available to determine the type of the record. In the demo a tri-state switch is used for switching between a normal price item reord, a title record and a comment record. For enhancing readibility, only certain applicable fields stay visible depending on their status and a color is associated with the status. In this case grey for normal price item (1), green for a title (2) and red for a comment record (3). PS: Selected records are in blue.
+<br> Aside from the actual data, reports are typically broken down into different sections with corresponding headers to enhance human readibility. In order to treat section headers as well as other explanatory texts and comments in the same data tables and lists as the actual data and represent them , a multi-state button is available to determine the type of the record. In the demo a tri-state switch is used for switching between a normal item record (for instance a price item, or a line of a bill of quantities), a title record and a comment record. For enhancing readibility, only certain applicable fields stay visible depending on their status and a color is associated with the status. In this case grey for a normal item (1), green for a title (2) and red for a comment record (3). PS: Selected records are in blue.
 <br>
 
 <img src="images/tri-state.jpg" alt="drawing" width="200"/><br>
@@ -74,7 +74,7 @@ Apart from cutting and pasting and inserting records at particular places, recor
 ### Reason for a shrinkable field 
 
 <br>
-Given the design objective of showing all information without the need of horizontal scrolling, changing total width of the shoveboxlist goes at the expense of of shrinkable field. This is in most cases the most verbose field, in this case the price item description field.
+Given the design objective of showing all information without the need of horizontal scrolling, changing total width of the shoveboxlist goes at the expense of of shrinkable field. This is in most cases the most verbose field, in this case the description field of the items.
 <br>
 
 <img src="images/widths.jpg" alt="drawing" width="1215"/><br>

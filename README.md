@@ -28,10 +28,10 @@ anything that is a list of lines with a structure of titles, items and comments.
 
 - **Table and tree in one**: a flat, ordered list in which every record has a level. The tree
   follows from order and level; a record is at most one level deeper than the one above it.
-- **Shoving**: drag the grip sideways (or Alt+←/→) to change a record's level, with or without
+- **Shoving**: drag the grip sideways (or Ctrl+←/→, Alt+←/→) to change a record's level, with or without
   what is under it. The numbering follows live.
-- **Record types** with their own columns and colours: price items, titles and comments by
-  default (`visible_for="NT"` per column); a 3D button cycles through them.
+- **Record types** with their own columns and colours: items, titles and comments by
+  default (an item can be a price item, a line of a bill of quantities, …) (`visible_for="NT"` per column); a 3D button cycles through them.
 - **Saved as you type**: one field at a time, with validation; computed columns, subtotals per
   title and totals are refreshed without disturbing your typing.
 - **Structure**: insert, delete, move up/down, drag & drop, cut/copy/paste with branches —
@@ -45,6 +45,8 @@ anything that is a list of lines with a structure of titles, items and comments.
 - **Looks**: themable through CSS custom properties; a Bootstrap 5.3 theme follows any
   Bootswatch theme and dark mode. Never scrolls sideways: a shrinkable column absorbs the
   indentation and columns fold away on narrow screens.
+- **Keyboard like a spreadsheet**: arrows, Enter, PageUp/PageDown go from record to record in the
+  same column; Shift+arrows select.
 - **Translatable** (English, Dutch included), **keyboard and touch friendly**, ARIA `treegrid`.
 - **Small**: htmx plus one script of its own; no other JavaScript libraries.
 
@@ -232,25 +234,38 @@ Every change is saved immediately. Right-click (long-press on touch screens) for
 
 | Action | Mouse | Keyboard |
 | --- | --- | --- |
-| Edit a field | click and type; saved when you leave the field | Tab / Enter |
-| Shove (with what is under it) | drag the grip sideways | Alt+← / Alt+→ |
-| Shove only the record | Shift + drag | Shift+Alt+← / → |
-| Shove the selection | select (Ctrl/⌘+click), then shove one of them | the same |
+| Edit a field | click and type; saved when you leave the field | Tab, or the keys below |
+| Previous / next record (same column) | | ↑ / ↓; Shift+Enter / Enter (saves the field) |
+| A screen up / down | | PageUp / PageDown |
+| First / last record | | Ctrl+Home / Ctrl+End |
+| Lines in a long text | | Ctrl+↑ / ↓ to move, Ctrl+Enter for a new line |
+| Undo the typing in a field | | Escape (pressed again: select none) |
+| Shove (with what is under it) | drag the grip sideways | Ctrl+← / Ctrl+→, or Alt+← / Alt+→ |
+| Shove only the record | Shift + drag | Shift+Ctrl+← / →, or Shift+Alt+← / → |
+| Shove the selection | select, then shove one of them | the same |
 | Next record type | the round button | Alt+T |
 | Popup editor | double-click | Alt+Enter |
 | Move (with branch) | drag the number up or down | Alt+↑ / Alt+↓ |
 | Insert a record | menu | Insert (Shift+Insert: before) |
-| Select | Ctrl/⌘+click | Ctrl+A all, Escape none |
+| Select | Ctrl/⌘+click one, Shift+click (number or grip) a range | Shift+↑ / ↓ from the record you are in, Ctrl+A all, Escape none |
 | Copy / cut / paste | menu | Ctrl+C / Ctrl+X / Ctrl+V (Shift: before) |
 | Delete | menu | Delete |
 | Undo / redo | menu, or *Undo* in the message | Ctrl+Z / Ctrl+Y |
 | Collapse / expand | ▾ / ▸ at the number, menu | ← / → on a record |
+| Open a choice list | click | F4 or Space |
 | Export to Excel | menu | |
 | Print | menu | |
 | Wider / narrower | drag the lower-right corner (width setting "adjustable") | |
 
-Clipboard keys and Delete act on records when a record has focus (click its number); while you
-type in a field they keep their usual meaning. Shift+right-click gives the browser's own menu.
+Clipboard keys and Delete act on records when a record has focus (click its number, or select
+with Shift+↑ / ↓: the focus then goes to the record); while you type in a field they keep their
+usual meaning. A plain arrow (without Shift) clears the selection, as in a spreadsheet; records in
+a collapsed branch are skipped and not selected. Enter on the record type button or ▾ / ▸ still
+presses that button. Shift+right-click gives the browser's own menu.
+
+On a Mac, Cmd takes the place of Ctrl (Cmd+↑ / ↓ for the lines of a long text, Cmd+Fn+← / → for
+the first and last record, Fn+↑ / ↓ for a screen up or down); shove with Option+← / →, as
+Ctrl+← / → switches desktops there. Cmd+← / → keep going to the start and end of the line.
 
 ## Settings, themes and languages
 
