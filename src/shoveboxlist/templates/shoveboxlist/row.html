@@ -15,8 +15,9 @@
   <div class="sbl-grip" role="gridcell"></div>
   <div class="sbl-typecell" role="gridcell">
     {% if editing %}<button type="button" class="sbl-type" id="{{ row.dom_id }}-type"
-      title="{% blocktranslate with type=row.type_label %}{{ type }} (click or Alt+T to change){% endblocktranslate %}"
+      title="{% blocktranslate with type=row.type_label %}{{ type }} (click, Alt+T or Ctrl+↓: next; Ctrl+↑: previous){% endblocktranslate %}"
       hx-post="{{ urls.base }}{{ row.pk }}/type/" hx-vals='{"type": "{{ row.next_type|escapejs }}"}'
+      data-previous-type="{{ row.previous_type }}"
       hx-include="#{{ row.dom_id }}-v" hx-target="#{{ dom_id }}" hx-swap="outerHTML">{{ row.recordtype }}</button>
     {% else %}<span class="sbl-type" title="{{ row.type_label }}">{{ row.recordtype }}</span>{% endif %}
   </div>

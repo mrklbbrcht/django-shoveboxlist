@@ -210,6 +210,7 @@ class Row:
     version: int = 0
     cut: bool = False        # on the clipboard, waiting to be pasted elsewhere
     cells: list[Cell] = field(default_factory=list)
+    previous_type: str = ""   # for Ctrl+↑ (the record type before this one)
 
     @property
     def aria_level(self) -> int:
@@ -348,6 +349,13 @@ class ShoveboxConfig:
         if recordtype not in keys:
             return keys[0]
         return keys[(keys.index(recordtype) + 1) % len(keys)]
+
+    @classmethod
+    def previous_type(cls, recordtype: str) -> str:
+        keys = list(cls.types)
+        if recordtype not in keys:
+            return keys[-1]
+        return keys[(keys.index(recordtype) - 1) % len(keys)]
 
     @classmethod
     def editable_columns(cls) -> list[Column]:
@@ -862,6 +870,7 @@ class ShoveboxConfig:
                     recordtype=rtype,
                     type_label=cls.types.get(rtype, rtype),
                     next_type=cls.next_type(rtype),
+                    previous_type=cls.previous_type(rtype),
                     number=node.number,
                     has_children=node.has_children,
                     collapsed=node.collapsed and node.has_children,

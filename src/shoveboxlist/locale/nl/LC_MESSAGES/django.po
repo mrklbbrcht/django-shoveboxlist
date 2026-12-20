@@ -116,8 +116,8 @@ msgid "Level of %(number)s"
 msgstr "Niveau van %(number)s"
 
 #, python-format
-msgid "%(type)s (click or Alt+T to change)"
-msgstr "%(type)s (klik of Alt+T om te wijzigen)"
+msgid "%(type)s (click, Alt+T or Ctrl+↓: next; Ctrl+↑: previous)"
+msgstr "%(type)s (klik, Alt+T of Ctrl+↓: volgende; Ctrl+↑: vorige)"
 
 msgid "Level"
 msgstr "Niveau"

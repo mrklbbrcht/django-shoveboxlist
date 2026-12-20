@@ -4,12 +4,15 @@
  *   - shoving: live feedback while the grip (an <input type=range>) moves,
  *     Ctrl+←/→ or Alt+←/→ from anywhere in a record, Shift = without children;
  *   - spreadsheet keys: ↑/↓, Enter/Shift+Enter, PageUp/PageDown, Ctrl+Home/End go to
- *     another record in the same column; Ctrl+↑/↓ and Ctrl+Enter inside a long text;
- *   - selection: Shift+↑/↓, Shift+click (number or grip), Ctrl/Cmd+click; a plain
- *     arrow or Escape clears it (Escape in a field first undoes the typing);
+ *     another record in the same column (in a long text ↑/↓ first go through its
+ *     lines); Ctrl+Enter: a new line; Ctrl+↑/↓: previous/next record type;
+ *   - selection: Shift+↑/↓, Shift+click (anywhere in another record), Ctrl/Cmd+click;
+ *     a plain arrow or Escape clears it (Escape in a field first undoes the typing,
+ *     then goes to the record); Ctrl+C/X in a field without selected text copy/cut
+ *     the record;
  *     re-applied after every swap;
  *   - the popup editor (<dialog>), opened by double-click or Alt+Enter;
- *   - Alt+T: next record type;
+ *   - Alt+T (or Ctrl+↓): next record type;
  *   - context menu, vertical drag & drop (grab the number), clipboard keys;
  *   - error handling: 422 (validation) is swapped, 409 (conflict) reloads the list.
  * Everything else is plain htmx attributes rendered by the server.
@@ -211,7 +214,7 @@
   // ↑/↓ (and Enter/Shift+Enter, PageUp/PageDown, Ctrl+Home/End) go to another record,
   // in the same column. A column the record does not show is remembered: the next
   // record that has it gets the focus there again.
-  const nav = { column: null, landed: null };
+  const nav = { column: null, landed: null, autoSelected: null };
 
   const columnOf = (element) => {
     const cell = element?.closest?.(".sbl-cell");
@@ -272,7 +275,11 @@
 
   function focusIn(list, row, element) {
     element.focus({ preventScroll: true });
-    if (element.matches("input[type=text], input[type=number], input:not([type])")) element.select?.();
+    nav.autoSelected = null;
+    if (element.matches("input[type=text], input[type=number], input:not([type])")) {
+      element.select?.();
+      nav.autoSelected = element;   // selected by us, not by the user (see Ctrl+C)
+    }
     else if (element.matches("textarea")) element.setSelectionRange(element.value.length, element.value.length);
     reveal(list, row);
   }
@@ -369,29 +376,34 @@
     return true;
   }
 
-  // ---- text with more lines: Ctrl+↑/↓ (Cmd on a Mac) moves through its lines,
-  // Ctrl+Enter (Cmd+Enter) starts a new line.
-  function moveLine(area, direction) {
+  // ---- text with more lines: ↑/↓ first move through its lines, and only on the
+  // first/last line go to another record. Ctrl+Enter (Cmd+Enter) starts a new line.
+  function onEdgeLine(area, direction) {
+    if (area.selectionStart !== area.selectionEnd) return false;
     const text = area.value;
-    const at = area.selectionStart;
-    const start = text.lastIndexOf("\n", at - 1) + 1;
-    const column = at - start;
-    let to;
-    if (direction < 0) {
-      if (start === 0) to = 0;
-      else {
-        const previous = text.lastIndexOf("\n", start - 2) + 1;
-        to = Math.min(previous + column, start - 1);
-      }
-    } else {
-      const end = text.indexOf("\n", at);
-      if (end < 0) to = text.length;
-      else {
-        const nextEnd = text.indexOf("\n", end + 1);
-        to = Math.min(end + 1 + column, nextEnd < 0 ? text.length : nextEnd);
-      }
+    return direction < 0
+      ? text.lastIndexOf("\n", area.selectionStart - 1) < 0
+      : text.indexOf("\n", area.selectionStart) < 0;
+  }
+
+  // ---- Ctrl+↓ / Ctrl+↑ (Cmd on a Mac): next / previous record type.
+  function changeType(row, direction) {
+    const button = row.querySelector("button.sbl-type");
+    if (!button) return;
+    if (direction > 0) { button.click(); return; }
+    const vals = button.getAttribute("hx-vals");
+    button.setAttribute("hx-vals", JSON.stringify({ type: button.dataset.previousType }));
+    try { button.click(); } finally { button.setAttribute("hx-vals", vals); }
+  }
+
+  /** Text the user selected in a field (not the text we selected when arriving). */
+  function hasTextSelection(input) {
+    if (input === nav.autoSelected) return false;
+    try {
+      return input.selectionStart !== null && input.selectionStart !== input.selectionEnd;
+    } catch (e) {
+      return false;   // fields without a text selection (number, choice list, check box)
     }
-    area.setSelectionRange(to, to);
   }
 
   function newLine(area) {
@@ -416,6 +428,11 @@
       }
       for (const l of document.querySelectorAll(LIST)) clearSelection(l);
       ranges.clear();
+      // Nothing typed: leave the field for the record itself, so Ctrl+V pastes records.
+      if (inRow && target !== inRow && target.matches?.(".sbl-input, .sbl-shove, button")) {
+        inRow.focus({ preventScroll: true });
+        event.preventDefault();
+      }
       return;
     }
     const row = rowFor(event);
@@ -424,6 +441,11 @@
     const ctrl = event.ctrlKey || event.metaKey;   // Cmd on a Mac
     const plain = !event.ctrlKey && !event.metaKey && !event.altKey;
     const key = event.key;
+    const keyLower = key.toLowerCase();
+    if (target === nav.autoSelected && !["Shift", "Control", "Meta", "Alt"].includes(key) &&
+        !(ctrl && (keyLower === "c" || keyLower === "x"))) {
+      nav.autoSelected = null;
+    }
 
     // Shove: Ctrl+←/→ or Alt+←/→ (Option on a Mac), Shift = without what is under it.
     // Not Cmd: on a Mac Cmd+←/→ keeps going to the start/end of the line.
@@ -453,10 +475,11 @@
     if (key === "ArrowUp" || key === "ArrowDown") {
       const step = key === "ArrowDown" ? 1 : -1;
       if (ctrl && !event.altKey && !event.shiftKey) {
-        if (target.matches("textarea")) { moveLine(target, step); event.preventDefault(); }
+        if (isEditing(list)) { changeType(inRow, step); event.preventDefault(); }
         return;
       }
       if (!plain) return;
+      if (!event.shiftKey && target.matches("textarea") && !onEdgeLine(target, step)) return;  // a line up/down
       event.preventDefault();   // no spinning numbers, no other choice, no shoving
       if (event.shiftKey) extendBy(list, inRow, step);
       else goTo(list, inRow, target, { by: step });
@@ -476,6 +499,11 @@
         event.preventDefault();
         goTo(list, inRow, target, { by: event.shiftKey ? -1 : 1 });
       }
+    } else if (ctrl && !event.altKey && !event.shiftKey && (keyLower === "c" || keyLower === "x") &&
+               target.matches(".sbl-input") && isEditing(list) && !hasTextSelection(target)) {
+      // Ctrl+C / Ctrl+X in a field without selected text: the whole record (or the selection).
+      event.preventDefault();
+      actions[keyLower === "c" ? "copy" : "cut"](list, inRow);
     } else if (key === "F4" && plain && !event.shiftKey && target.matches("select")) {
       // Opens a choice list (Alt+↓ moves the record).
       try { target.showPicker(); } catch (e) { /* not supported: Space still opens it */ }
@@ -483,50 +511,75 @@
     }
   });
 
-  // Shift+click on the number or the grip of a record: select from the anchor to there.
-  // (Shift+dragging the grip still shoves only that record.)
-  let gripValue = null;
-  document.addEventListener("pointerdown", (event) => {
+  // Shift+click in another record, on any part of it (field, button, number, grip):
+  // select from the anchor to there. The click does nothing else there (no text
+  // selection, no check box, no record type). Inside the record you are in, Shift+click
+  // keeps selecting text; Shift+dragging the grip still shoves only that record.
+  let shiftClick = null;   // { list, row, grip value } between pointerdown and click
+  window.addEventListener("pointerdown", (event) => {
+    shiftClick = null;
     const row = event.target.closest?.(ROW);
     const list = row?.closest(LIST);
-    if (!list) return;
-    gripValue = event.target.matches(".sbl-shove") ? event.target.value : null;
-    if (event.shiftKey && event.target.closest(".sbl-num, .sbl-shove")) {
-      keepAnchor = true;
-      setTimeout(() => { keepAnchor = false; }, 0);
-      if (!ranges.has(list.id) || !list.querySelector(`${ROW}[data-pk="${ranges.get(list.id).anchor}"]`)) {
-        const focused = document.activeElement?.closest?.(ROW);
-        startRange(list, focused && focused.closest(LIST) === list ? focused : row);
-      }
-    } else if (!event.shiftKey) {
-      startRange(list, row);
+    if (!list || event.button !== 0) return;
+    if (!event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) {
+      if (!event.shiftKey) startRange(list, row);
+      return;
     }
+    const focusedRow = document.activeElement?.closest?.(ROW);
+    const grip = event.target.matches(".sbl-shove");
+    const sameRecord = focusedRow === row;
+    if (sameRecord && !grip && !event.target.closest(".sbl-num")) return;   // text selection
+    if (sameRecord && event.target.closest("button")) return;
+    if (!ranges.has(list.id) || !list.querySelector(`${ROW}[data-pk="${ranges.get(list.id).anchor}"]`)) {
+      startRange(list, focusedRow && focusedRow.closest(LIST) === list ? focusedRow : row);
+    }
+    shiftClick = { list, row, grip: grip ? event.target.value : null };
+    keepAnchor = true;
+    setTimeout(() => { keepAnchor = false; }, 0);
   }, true);
 
-  document.addEventListener("click", (event) => {
-    if (!event.shiftKey || event.ctrlKey || event.metaKey) return;
-    const row = event.target.closest(ROW);
-    const list = row?.closest(LIST);
-    if (!list || !event.target.closest(".sbl-num, .sbl-shove") || event.target.closest("button")) return;
-    if (event.target.matches(".sbl-shove") && event.target.value !== gripValue) return;   // it was a shove
+  window.addEventListener("mousedown", (event) => {
+    // No focus, no text selection, no opening choice list in that record.
+    if (shiftClick && shiftClick.grip === null) event.preventDefault();
+  }, true);
+
+  window.addEventListener("click", (event) => {
+    const pending = shiftClick;
+    shiftClick = null;
+    if (!pending || !event.shiftKey) return;
+    const { list, row } = pending;
+    if (pending.grip !== null && event.target.value !== pending.grip) return;   // it was a shove
+    event.preventDefault();
+    event.stopPropagation();   // the button's own action (htmx) does not run
     setOnly(row, false);
     selectRange(list, ranges.get(list.id)?.anchor || row.dataset.pk, row.dataset.pk);
     keepAnchor = true;
     row.focus({ preventScroll: true });
     keepAnchor = false;
-    event.preventDefault();
-  });
+  }, true);
 
   // Keep focus in the same record (and column) after the list is re-rendered.
   let focusAfterSwap = null;
+  let focusRecord = null;   // { list id, pk, element }: when the id changed (record type)
   const scrollAfterSwap = new Map(); // list id -> scrollTop
   document.addEventListener("htmx:beforeRequest", () => {
     const active = document.activeElement;
     focusAfterSwap = active && active.id && active.closest(LIST) ? active.id : null;
+    const row = active?.closest?.(ROW);
+    focusRecord = row ? { list: row.closest(LIST)?.id, pk: row.dataset.pk, element: active } : null;
   });
   document.addEventListener("htmx:beforeSwap", (event) => {
     const target = event.detail.target;
     if (target?.matches?.(LIST)) scrollAfterSwap.set(target.id, target.scrollTop);
+  });
+  // Put the scroll position back right after the swap, before the browser paints:
+  // otherwise the new list shows at the top for a moment (a flicker) until afterSettle.
+  // Only lists that were swapped themselves; nothing else on the page is touched.
+  document.addEventListener("htmx:afterSwap", () => {
+    for (const [id, top] of scrollAfterSwap) {
+      const list = document.getElementById(id);
+      if (list) list.scrollTop = top;
+    }
   });
 
   // ---------------------------------------------------------------- popup editor
@@ -607,6 +660,7 @@
         (fresh.querySelector(".sbl-input") || fresh).focus();
         fresh.scrollIntoView({ block: "nearest" });
         focusAfterSwap = null;
+        focusRecord = null;
       }
     }
     document.querySelectorAll(LIST).forEach(applySelection);
@@ -615,10 +669,16 @@
       if (list) list.scrollTop = top;
     }
     scrollAfterSwap.clear();
-    if (focusAfterSwap) {
-      const element = document.getElementById(focusAfterSwap);
-      if (element && element !== document.activeElement) element.focus();
+    if (focusAfterSwap || focusRecord) {
+      let element = focusAfterSwap && document.getElementById(focusAfterSwap);
+      if (!element && focusRecord) {
+        // The id of the fields contains the record type: find the same column again.
+        const row = document.getElementById(focusRecord.list)?.querySelector(`${ROW}[data-pk="${focusRecord.pk}"]`);
+        if (row) element = counterpart(row, focusRecord.element);
+      }
+      if (element && element !== document.activeElement) element.focus({ preventScroll: true });
       focusAfterSwap = null;
+      focusRecord = null;
     }
   });
 

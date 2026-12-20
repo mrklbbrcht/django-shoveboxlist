@@ -32,6 +32,13 @@ class QuoteLinesTests(TestCase):
         self.assertEqual(ctx["footer"][-1].column.name, "amount")
         self.assertTrue(ctx["footer"][-1].text)
 
+    def test_previous_type_is_the_reverse_of_next_type(self):
+        for key in QuoteLines.types:
+            self.assertEqual(QuoteLines.next_type(QuoteLines.previous_type(key)), key)
+            self.assertEqual(QuoteLines.previous_type(QuoteLines.next_type(key)), key)
+        ctx = QuoteLines.build(None, self.quote)
+        self.assertEqual(ctx["rows"][0].previous_type, QuoteLines.previous_type("T"))
+
     def test_hidden_cells_are_merged_into_description(self):
         ctx = QuoteLines.build(None, self.quote)
         comment = ctx["rows"][3]

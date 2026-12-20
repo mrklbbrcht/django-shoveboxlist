@@ -238,17 +238,17 @@ Every change is saved immediately. Right-click (long-press on touch screens) for
 | Previous / next record (same column) | | ↑ / ↓; Shift+Enter / Enter (saves the field) |
 | A screen up / down | | PageUp / PageDown |
 | First / last record | | Ctrl+Home / Ctrl+End |
-| Lines in a long text | | Ctrl+↑ / ↓ to move, Ctrl+Enter for a new line |
-| Undo the typing in a field | | Escape (pressed again: select none) |
+| Lines in a long text | | ↑ / ↓ (to the next record from the first/last line), Ctrl+Enter for a new line |
+| Undo the typing in a field | | Escape (pressed again: select none and go to the record itself) |
 | Shove (with what is under it) | drag the grip sideways | Ctrl+← / Ctrl+→, or Alt+← / Alt+→ |
 | Shove only the record | Shift + drag | Shift+Ctrl+← / →, or Shift+Alt+← / → |
 | Shove the selection | select, then shove one of them | the same |
-| Next record type | the round button | Alt+T |
+| Next / previous record type | the round button | Ctrl+↓ (or Alt+T) / Ctrl+↑ |
 | Popup editor | double-click | Alt+Enter |
 | Move (with branch) | drag the number up or down | Alt+↑ / Alt+↓ |
 | Insert a record | menu | Insert (Shift+Insert: before) |
-| Select | Ctrl/⌘+click one, Shift+click (number or grip) a range | Shift+↑ / ↓ from the record you are in, Ctrl+A all, Escape none |
-| Copy / cut / paste | menu | Ctrl+C / Ctrl+X / Ctrl+V (Shift: before) |
+| Select | Ctrl/⌘+click one, Shift+click anywhere in another record a range | Shift+↑ / ↓ from the record you are in, Ctrl+A all, Escape none |
+| Copy / cut / paste | menu | Ctrl+C / Ctrl+X / Ctrl+V (Shift: before); in a field without selected text, Ctrl+C / Ctrl+X copy / cut the record |
 | Delete | menu | Delete |
 | Undo / redo | menu, or *Undo* in the message | Ctrl+Z / Ctrl+Y |
 | Collapse / expand | ▾ / ▸ at the number, menu | ← / → on a record |
@@ -257,13 +257,15 @@ Every change is saved immediately. Right-click (long-press on touch screens) for
 | Print | menu | |
 | Wider / narrower | drag the lower-right corner (width setting "adjustable") | |
 
-Clipboard keys and Delete act on records when a record has focus (click its number, or select
-with Shift+↑ / ↓: the focus then goes to the record); while you type in a field they keep their
-usual meaning. A plain arrow (without Shift) clears the selection, as in a spreadsheet; records in
+Clipboard keys and Delete act on records when a record has focus (click its number, press Escape
+in a field, or select with Shift+↑ / ↓: the focus then goes to the record). In a field, Ctrl+C and
+Ctrl+X copy or cut the record when no text is selected, the text when it is; Ctrl+V, Delete and
+the other keys keep their usual meaning there. Shift+click inside the field you are in still
+selects text. A plain arrow (without Shift) clears the selection, as in a spreadsheet; records in
 a collapsed branch are skipped and not selected. Enter on the record type button or ▾ / ▸ still
 presses that button. Shift+right-click gives the browser's own menu.
 
-On a Mac, Cmd takes the place of Ctrl (Cmd+↑ / ↓ for the lines of a long text, Cmd+Fn+← / → for
+On a Mac, Cmd takes the place of Ctrl (Cmd+↑ / ↓ for the record type, Cmd+Fn+← / → for
 the first and last record, Fn+↑ / ↓ for a screen up or down); shove with Option+← / →, as
 Ctrl+← / → switches desktops there. Cmd+← / → keep going to the start and end of the line.
 
