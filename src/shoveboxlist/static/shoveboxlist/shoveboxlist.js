@@ -972,7 +972,8 @@
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented) return;
     const row = rowFor(event);
-    const list = row?.closest(LIST) || event.target.closest?.(LIST) || onlyList(event);
+    const list = row?.closest(LIST) || event.target.closest?.(LIST) ||
+      (event.key === "Insert" ? onlyList(event) : null);   // only Insert: Ctrl+C etc. stay the page's
     if (!isEditing(list)) return;
     const inText = event.target.matches?.("input[type=text], input[type=number], textarea, select");
     const ctrl = event.ctrlKey || event.metaKey;
