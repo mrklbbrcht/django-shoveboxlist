@@ -426,6 +426,7 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
 .sbl-sub > button:disabled + .sbl-submenu { display: none; }
 
 .sbl-empty { padding: 1rem; color: var(--sbl-muted); }
+.sbl-empty:focus { outline: none; box-shadow: inset 0 0 0 2px var(--sbl-accent); }   /* Insert adds the first record */
 
 /* ---- tooltips: drawn by the page, so they follow the font size and the browser zoom ---- */
 .sbl-tip {

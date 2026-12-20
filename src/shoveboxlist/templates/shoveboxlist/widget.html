@@ -27,7 +27,7 @@
   </div>
   <div class="sbl-body" role="rowgroup">
     {% for row in rows %}{% include "shoveboxlist/row.html" %}
-    {% empty %}<div class="sbl-empty">{% translate "No records yet. Right-click or press Insert to add one." %}</div>
+    {% empty %}<div class="sbl-empty" tabindex="0">{% translate "No records yet. Right-click or press Insert to add one." %}</div>
     {% endfor %}
   </div>
   {% if has_totals %}

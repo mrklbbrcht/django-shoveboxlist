@@ -961,10 +961,18 @@
   document.addEventListener("scroll", () => closeMenu(), true);
 
   // ---------------------------------------------------------------- structure keys
+  /** Nothing has the focus (an empty list has no records to click): the only list on
+   *  the page that can be edited, if there is just one. */
+  function onlyList(event) {
+    if (event.target !== document.body && event.target !== document.documentElement) return null;
+    const lists = document.querySelectorAll(`${LIST}.is-editing`);
+    return lists.length === 1 ? lists[0] : null;
+  }
+
   document.addEventListener("keydown", (event) => {
     if (event.defaultPrevented) return;
     const row = rowFor(event);
-    const list = row?.closest(LIST) || event.target.closest?.(LIST);
+    const list = row?.closest(LIST) || event.target.closest?.(LIST) || onlyList(event);
     if (!isEditing(list)) return;
     const inText = event.target.matches?.("input[type=text], input[type=number], textarea, select");
     const ctrl = event.ctrlKey || event.metaKey;
