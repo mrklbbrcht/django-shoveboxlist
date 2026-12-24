@@ -2,7 +2,7 @@
      {% if prefs.theme %}data-sbl-theme="{{ prefs.theme }}"{% endif %}
      {% if prefs.mode %}data-sbl-mode="{{ prefs.mode }}"{% if prefs.theme == "bootstrap" %} data-bs-theme="{{ prefs.mode }}"{% endif %}{% endif %} id="{{ dom_id }}" role="treegrid"
      aria-label="{{ label }}" aria-readonly="{{ editing|yesno:'false,true' }}"
-     data-sbl data-url="{{ urls.list }}" data-max-level="{{ max_level }}"
+     data-sbl data-url="{{ urls.list }}" data-max-level="{{ max_level }}"{% if not undo_enabled %} data-undo="off"{% endif %}{% if print_popup %} data-print="popup"{% endif %}
      data-clipboard="{{ clipboard.op|default:'' }}" data-clipboard-count="{{ clipboard.pks|length|default:0 }}"
      {% if select_pks %}data-select="{{ select_pks|join:',' }}"{% endif %}
      {% if deleted is not None %}data-deleted="{{ deleted }}"{% endif %}

@@ -23,9 +23,9 @@
 <button type="button" role="menuitem" data-action="collapse-all"><span>{% translate "Collapse all" %}</span><kbd></kbd></button>
 <button type="button" role="menuitem" data-action="expand-all"><span>{% translate "Expand all" %}</span><kbd></kbd></button>
 <hr>
-<button type="button" role="menuitem" data-action="undo"><span>{% translate "Undo" %}</span><kbd>Ctrl+Z</kbd></button>
+{% if undo_enabled %}<button type="button" role="menuitem" data-action="undo"><span>{% translate "Undo" %}</span><kbd>Ctrl+Z</kbd></button>
 <button type="button" role="menuitem" data-action="redo"><span>{% translate "Redo" %}</span><kbd>Ctrl+Y</kbd></button>
-<hr>
+<hr>{% endif %}
 <button type="button" role="menuitem" data-action="move-up" data-needs="row"><span>{% translate "Move up" %}</span><kbd>Alt+↑</kbd></button>
 <button type="button" role="menuitem" data-action="move-down" data-needs="row"><span>{% translate "Move down" %}</span><kbd>Alt+↓</kbd></button>
 <button type="button" role="menuitem" data-action="edit" data-needs="row"><span>{% translate "Edit…" %}</span><kbd>Alt+Enter</kbd></button>

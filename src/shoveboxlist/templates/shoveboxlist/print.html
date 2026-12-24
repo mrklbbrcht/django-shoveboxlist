@@ -1,9 +1,81 @@
-{% load i18n %}{# The "Print…" popup: a stub. Replace it with ShoveboxConfig.print_template. #}
-<div class="sbl-form sbl-print">
-  <h2 class="sbl-form-title">{{ title }}</h2>
-  <p>{% blocktranslate %}Printing is not built in yet. You can add a print function here: see the section “Printing” in the README of django-shoveboxlist.{% endblocktranslate %}</p>
-  <p><a href="https://github.com/mrklbbrcht/django-shoveboxlist#printing" target="_blank" rel="noopener">README → Printing</a></p>
-  <div class="sbl-form-buttons">
-    <button type="button" class="sbl-primary" data-sbl-close>{% translate "Close" %}</button>
-  </div>
+{% load i18n %}<!DOCTYPE html>{% get_current_language as LANGUAGE_CODE %}
+<html lang="{{ LANGUAGE_CODE }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+{# The default print page of "Print…". Override ShoveboxConfig.print_template for a letterhead or another layout. #}
+<style>
+  @page { size: A4; margin: 15mm 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 1.5rem; font: 10pt/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; }
+  .sbl-print-bar { display: flex; gap: .5rem; margin-bottom: 1rem; }
+  .sbl-print-bar button { font: inherit; padding: .35rem .9rem; cursor: pointer; }
+  header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #111; margin-bottom: .6rem; }
+  h1 { font-size: 15pt; margin: 0 0 .3rem; }
+  .sbl-print-date { color: #555; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }            /* column titles on every page */
+  tfoot { display: table-footer-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; } /* a record is never split */
+  th { text-align: left; font-weight: 600; border-bottom: 1px solid #111; padding: .25rem .4rem; }
+  td { padding: .2rem .4rem; border-bottom: 1px solid #e3e3e3; vertical-align: top; white-space: pre-line; }
+  .is-end { text-align: right; white-space: nowrap; }
+  .sbl-print-num { white-space: nowrap; font-variant-numeric: tabular-nums; color: #333; }
+  .is-shrinkable { padding-left: calc(.4rem + var(--level, 0) * 1.1em); }
+  tr.type-T td { font-weight: 600; background: #f3f3f3; }
+  tr.type-C td { font-style: italic; color: #444; }
+  td.is-subtotal { font-weight: 600; }
+  tfoot td { font-weight: 700; border-top: 2px solid #111; border-bottom: 0; }
+  .sbl-print-empty { color: #666; padding: 1rem 0; }
+  @media print {
+    body { padding: 0; }
+    .sbl-print-bar { display: none; }
+    tr.type-T td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<div class="sbl-print-bar">
+  <button type="button" id="sbl-print-now">{% translate "Print" %}</button>
+  <button type="button" id="sbl-print-close">{% translate "Close" %}</button>
 </div>
+<header>
+  <h1>{{ title }}</h1>
+  <span class="sbl-print-date">{% now "DATE_FORMAT" %}</span>
+</header>
+{% if rows %}
+<table>
+  <thead>
+    <tr>
+      <th class="sbl-print-num">{{ number_label }}</th>
+      {% for column in columns %}<th class="{{ column.css }}">{{ column.label }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr class="type-{{ row.recordtype }}" style="--level: {{ row.level }};">
+      <td class="sbl-print-num">{{ row.number }}</td>
+      {% for cell in row.cells %}<td class="{{ cell.css }}">{{ cell.text }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% if footer %}
+  <tfoot>
+    <tr>
+      <td>{% translate "Total" %}</td>
+      {% for cell in footer %}<td class="{{ cell.css }}">{{ cell.text }}</td>{% endfor %}
+    </tr>
+  </tfoot>
+  {% endif %}
+</table>
+{% else %}
+<p class="sbl-print-empty">{% translate "No records yet." %}</p>
+{% endif %}
+<script>
+  document.getElementById("sbl-print-now").addEventListener("click", () => window.print());
+  document.getElementById("sbl-print-close").addEventListener("click", () => window.close());
+  {% if autoprint %}window.addEventListener("load", () => setTimeout(() => window.print(), 100));{% endif %}
+</script>
+</body>
+</html>

@@ -560,6 +560,8 @@
 
   // Keep focus in the same record (and column) after the list is re-rendered.
   let focusAfterSwap = null;
+  let focusAfterDelete = null;   // { list id, pk }: where the focus goes after deleting
+  const undoOn = (list) => list?.dataset.undo !== "off";
   let focusRecord = null;   // { list id, pk, element }: when the id changed (record type)
   const scrollAfterSwap = new Map(); // list id -> scrollTop
   document.addEventListener("htmx:beforeRequest", () => {
@@ -645,10 +647,21 @@
       if (list.dataset.deleted !== undefined) {
         selectionOf(list).clear();
         const id = list.id;
-        toast(t(list, "deleted", { n: list.dataset.deleted }), {
+        toast(t(list, "deleted", { n: list.dataset.deleted }), undoOn(list) ? {
           label: t(list, "undo"), run: () => actions.undo(document.getElementById(id)),
-        }, list);
+        } : null, list);
         delete list.dataset.deleted;
+        if (focusAfterDelete?.list === list.id) {
+          const target = (focusAfterDelete.pk && list.querySelector(`${ROW}[data-pk="${focusAfterDelete.pk}"]`)) ||
+            list.querySelector(ROW) || list.querySelector(".sbl-empty");
+          if (target) {
+            target.focus({ preventScroll: true });
+            if (target.matches(ROW)) reveal(list, target);
+          }
+          focusAfterSwap = null;
+          focusRecord = null;
+        }
+        focusAfterDelete = null;
       }
       if (list.dataset.message) {
         toast(list.dataset.message, null, list);
@@ -776,6 +789,14 @@
         ? t(list, "confirmDeleteOne")
         : t(list, "confirmDeleteMany", { n: ids.length });
       if (window.confirm(question)) {
+        // As in a spreadsheet: afterwards the focus goes to the record after the
+        // (topmost) deleted one, else to the one before; in an empty list to its message.
+        const rows = rowsOf(list);
+        const gone = new Set(ids);
+        const first = rows.findIndex((r) => gone.has(r.dataset.pk));
+        const next = rows.slice(first + 1).find((r) => !gone.has(r.dataset.pk)) ||
+          rows.slice(0, Math.max(first, 0)).reverse().find((r) => !gone.has(r.dataset.pk));
+        focusAfterDelete = { list: list.id, pk: next?.dataset.pk ?? null };
         post(list, "delete/", { ids: ids.join(",") });
       }
     },
@@ -795,7 +816,11 @@
     expand: (list, row) => row?.matches("[aria-expanded=false]") && post(list, `${row.dataset.pk}/toggle/`, { collapsed: "0" }),
     export: (list) => { window.location.href = `${list.dataset.url}export/`; },
     settings: (list) => openDialog(list, "settings/"),
-    print: (list) => openDialog(list, "print/"),
+    // The print page in a new tab; a popup of the app's own first, when it has one.
+    print: (list) => {
+      if (list.dataset.print === "popup") openDialog(list, "print/?popup=1");
+      else window.open(`${list.dataset.url}print/`, "_blank");
+    },
     "move-up": (list, row) => moveStep(list, row, -1),
     "move-down": (list, row) => moveStep(list, row, +1),
   };
@@ -1002,6 +1027,7 @@
       return;
     }
     if (!action) return;
+    if ((action === "undo" || action === "redo") && !undoOn(list)) return;   // undo is off: the page's own
     event.preventDefault();
     actions[action](list, row);
   });

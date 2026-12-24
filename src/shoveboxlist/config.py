@@ -23,11 +23,13 @@ from django.urls import path, reverse
 from django.conf import settings
 from django.utils import formats
 from django.utils.safestring import mark_safe
+from django.utils.module_loading import import_string
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from . import fastwidgets, prefs
+from .signals import records_changed
 from .tree import (
     branch_indices, build_tree, delete_records, dotted, fit_block, move_block, normalize_levels, shove,
     shove_many,
@@ -244,7 +246,14 @@ class ShoveboxConfig:
     edit_form: type[forms.ModelForm] | None = None  # another form for the popup only (default: form)
     template_name = "shoveboxlist/widget.html"
     dialog_template = "shoveboxlist/dialog.html"
-    print_template = "shoveboxlist/print.html"     # what "Print…" shows: a stub, see README   # popup editor; "shoveboxlist/dialog_crispy.html" uses crispy-forms
+    # "Print…": a print page in a new tab (every record, totals, the browser's print
+    # dialog). Set print_popup_template to show a popup of yours first (see README).
+    print_template = "shoveboxlist/print.html"
+    print_popup_template: str | None = None
+    # Undo/redo: "snapshot" (built in, the table UndoStep), None (off: the app has its
+    # own mechanism), or an object / dotted path with record, finish, discard, undo, redo
+    # and CannotUndo, like shoveboxlist.undo (see README "Undo").
+    undo: Any = "snapshot"
 
     _bound = False
 
@@ -356,6 +365,17 @@ class ShoveboxConfig:
         if recordtype not in keys:
             return keys[-1]
         return keys[(keys.index(recordtype) - 1) % len(keys)]
+
+    @classmethod
+    def undo_backend(cls):
+        """The undo mechanism of this list, or None when undo is off."""
+        value = cls.undo
+        if value == "snapshot":
+            from . import undo
+            return undo
+        if not value:
+            return None
+        return import_string(value) if isinstance(value, str) else value
 
     @classmethod
     def editable_columns(cls) -> list[Column]:
@@ -527,9 +547,9 @@ class ShoveboxConfig:
                 cls.bump(item)
                 changed.append(item)
         if changed:
-            cls.model._default_manager.bulk_update(
-                changed, [cls.position_field, cls.level_field, cls.version_field]
-            )
+            fields = [cls.position_field, cls.level_field, cls.version_field]
+            cls.model._default_manager.bulk_update(changed, fields)
+            records_changed.send(sender=cls, action="order", pks=[i.pk for i in changed], fields=fields)
 
     @classmethod
     def _gap(cls, items, target_pk, place) -> int:
@@ -587,7 +607,9 @@ class ShoveboxConfig:
                 return 0
             levels = [getattr(i, cls.level_field) for i in items]
             kept, new_levels = delete_records(levels, doomed)
-            cls.model._default_manager.filter(pk__in=[items[n].pk for n in doomed]).delete()
+            doomed_pks = [items[n].pk for n in doomed]
+            cls.model._default_manager.filter(pk__in=doomed_pks).delete()
+            records_changed.send(sender=cls, action="delete", pks=doomed_pks, fields=[])
             cls._apply_order([items[n] for n in kept], new_levels)
         return len(doomed)
 
@@ -621,10 +643,14 @@ class ShoveboxConfig:
         item = cls.get_item(request, parent, pk)
         value = not getattr(item, cls.collapsed_field) if collapsed is None else collapsed
         cls.get_queryset(request, parent).filter(pk=item.pk).update(**{cls.collapsed_field: value})
+        records_changed.send(sender=cls, action="collapse", pks=[item.pk], fields=[cls.collapsed_field])
 
     @classmethod
     def toggle_all(cls, request, parent, collapsed: bool) -> None:
-        cls.get_queryset(request, parent).update(**{cls.collapsed_field: collapsed})
+        records = cls.get_queryset(request, parent)
+        pks = list(records.values_list("pk", flat=True))
+        records.update(**{cls.collapsed_field: collapsed})
+        records_changed.send(sender=cls, action="collapse", pks=pks, fields=[cls.collapsed_field])
 
     # The clipboard: per logged-in user in the database (shared by all their browsers),
     # else in the session.
@@ -742,7 +768,9 @@ class ShoveboxConfig:
                 cls.bump(item)
                 changed.append(item)
         if changed:
-            cls.model._default_manager.bulk_update(changed, [cls.level_field, cls.version_field])
+            fields = [cls.level_field, cls.version_field]
+            cls.model._default_manager.bulk_update(changed, fields)
+            records_changed.send(sender=cls, action="level", pks=[i.pk for i in changed], fields=fields)
 
     # --- rendering -------------------------------------------------------------
 
@@ -904,6 +932,8 @@ class ShoveboxConfig:
             # the script can preview the default numbering live while shoving
             "live_numbering": cls.numbering is dotted,
             "client_messages": cls.client_messages(),
+            "undo_enabled": cls.undo_backend() is not None,
+            "print_popup": bool(cls.print_popup_template),
             "folding": [c for c in cls.columns if c.hide_below],
             "prefs": cls.preferences(request),
             "messages_id": f"{prefix}-messages",

@@ -19,6 +19,7 @@ anything that is a list of lines with a structure of titles, items and comments.
 - [Working with the list](#working-with-the-list)
 - [Settings, themes and languages](#settings-themes-and-languages)
 - [Printing](#printing)
+- [Undo](#undo)
 - [How it works](#how-it-works)
 - [Development](#development)
 - [History](#history)
@@ -194,7 +195,9 @@ pages already load htmx. If you include the URLs inside an app namespace, tell t
 | `form` | generated from the editable columns | the ModelForm behind the cells, the autosave and the popup |
 | `edit_form` | `form` | another ModelForm for the popup only |
 | `dialog_template` | `shoveboxlist/dialog.html` | `shoveboxlist/dialog_crispy.html` for crispy-forms |
-| `print_template` | `shoveboxlist/print.html` | what *Print…* shows (a stub; see [Printing](#printing)) |
+| `print_template` | `shoveboxlist/print.html` | the print page of *Print…* (see [Printing](#printing)) |
+| `print_popup_template` | `None` | a popup of yours shown first by *Print…* |
+| `undo` | `"snapshot"` | `None` turns undo off; or your own mechanism (see [Undo](#undo)) |
 | `default_preferences` | `{}` | settings a user starts with, e.g. `{"width": "custom", "custom_width": "1100"}` |
 | `url_namespace` | the class name in lower case | when the URLs are included in a namespace |
 | `name` | the class name in lower case | name in `{% shoveboxlist "<name>" … %}` |
@@ -291,21 +294,49 @@ in `src/shoveboxlist`.
 
 ## Printing
 
-*Print…* in the menu opens a popup that, for now, only says that printing is not built in.
-That is deliberate: what a printout should look like (a quote with a letterhead, a bill of
-quantities with page totals, …) differs per project. Build it in one of these ways:
+*Print…* in the menu opens a print page in a new tab and starts the browser's print dialog
+(also *Save as PDF*). It has the title of the list and the date, every record (collapsed
+branches included) indented per level, subtotals, the totals at the bottom, the column titles
+on every page, and no record split over two pages. Titles are shaded, comments in italics.
+`?autoprint=0` shows the page without opening the dialog.
 
-- **Your own popup**: set `print_template` to a template of yours, for example with choices
-  (all records or the selection, with or without prices) and a button that opens your print
-  view. The template gets `parent` and `config`.
-- **A print view**: `shoveboxlist.export.export_rows(config, request, parent)` gives every
-  record (collapsed branches included) with its number, level, type and column values, and
-  the totals. Render those in a template with a print stylesheet and call `window.print()`,
-  or turn the HTML into a PDF (e.g. WeasyPrint).
+Your own look (a letterhead, page totals, …):
+
+- **Another template**: set `print_template`. It gets `title`, `parent`, `config`, `columns`,
+  `rows` (each with `number`, `level`, `recordtype`, `has_children` and `cells`: `text` and
+  `css`), `footer` (the totals, or `None`) and `autoprint`.
+- **A popup first**: set `print_popup_template`, for example with choices (all records or the
+  selection, with or without prices) and a link to the print page (`{{ request.path }}` without
+  `?popup=1`, or a view of yours). It gets `parent` and `config`.
+- **Your own data**: `shoveboxlist.export.export_rows(config, request, parent)` gives every
+  record with its number, level, type and column values, and the totals; turn it into a PDF
+  with e.g. WeasyPrint.
 - **Replace the view**: subclass `shoveboxlist.views.PrintView` and put your class in the
   URL patterns in place of `print/` (copy `ShoveboxConfig.urls()` into your subclass).
 
-The Excel export (*Export to Excel*) already gives a printable, grouped sheet.
+The Excel export (*Export to Excel*) gives a grouped sheet as well.
+
+## Undo
+
+By default every change can be undone (Ctrl+Z, the menu, *Undo* in the message): before a
+change, the records of the list(s) involved are saved as a snapshot in the table `UndoStep`
+(25 steps per user and list). An undo is refused when someone changed the list since.
+
+An app with its own mechanism (django-reversion, an audit log, …) chooses with `undo`:
+
+- `undo = None`: off. *Undo* and *Redo* leave the menu and the message, Ctrl+Z keeps its
+  usual meaning, nothing is written to `UndoStep`.
+- `undo = "myapp.undo"` (a dotted path) or an object with `record(request, config, parent,
+  parent_pks, label)` (returns a step), `finish(step, config)`, `discard(step)`, `undo(request,
+  config, parent)` and `redo(…)` (return the label of the step) and `CannotUndo` (an exception
+  class; its message is shown). `shoveboxlist/undo.py` is the example. With django-reversion,
+  `record` can for instance open a `reversion.create_revision()` with the label as comment.
+
+Some changes do not call `save()` (moving, shoving, deleting and collapsing many records at
+once use `bulk_update`, `QuerySet.update()` and `QuerySet.delete()`), so Django's `post_save`
+and `post_delete` signals do not see them. The signal `shoveboxlist.signals.records_changed`
+does: it is sent after each of those with `sender` (the config class), `action` (`"order"`,
+`"level"`, `"delete"`, `"collapse"`), `pks` and `fields`.
 
 ## How it works
 

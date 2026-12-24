@@ -4,6 +4,12 @@ from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from unittest import mock
+
+from shoveboxlist import undo
+from shoveboxlist.models import UndoStep
+from shoveboxlist.signals import records_changed
+
 from .models import Quote, QuoteLine
 from .shovebox import QuoteLines
 
@@ -236,6 +242,85 @@ class StructureTests(TestCase):
         response = self.client.post(self.url("delete"), {"ids": self.pk("Materials")})
         self.assertContains(response, 'data-deleted="1"')
         self.assertEqual(self.outline(), [(0, "Base"), (0, "Door"), (0, "Labour"), (1, "Assembly")])
+
+    def test_print_page_has_every_record_and_the_totals(self):
+        self.client.post(self.url("toggle_all"), {"collapsed": "1"})
+        QuoteLine.objects.filter(description="Door").update(quantity=2, unit_price="10.00")
+        response = self.client.get(self.url("print"))
+        content = response.content.decode()
+        for text in ["Materials", "Base", "Door", "Labour", "Assembly"]:   # collapsed ones too
+            self.assertIn(text, content)
+        self.assertIn('class="type-T"', content)
+        self.assertIn("<tfoot>", content)
+        self.assertIn("20", content)
+        self.assertIn('"load"', content)                     # opens the print dialog by itself
+        self.assertNotContains(self.client.get(self.url("print") + "?autoprint=0"), '"load"')
+
+    def test_print_popup_only_when_configured(self):
+        response = self.client.get(self.url("print") + "?popup=1")
+        self.assertContains(response, "<!DOCTYPE html>")    # no popup set: the page
+        with mock.patch.object(QuoteLines, "print_popup_template", "shoveboxlist/dialog.html"):
+            response = self.client.get(self.url("print") + "?popup=1")
+            self.assertNotContains(response, "<!DOCTYPE html>")
+            self.assertContains(self.client.get(self.url("list")), 'data-print="popup"')
+
+    def test_undo_off(self):
+        with mock.patch.object(QuoteLines, "undo", None):
+            self.client.post(self.url("delete"), {"ids": self.pk("Door")})
+            self.assertFalse(UndoStep.objects.exists())
+            self.assertEqual(self.client.post(self.url("undo")).status_code, 404)
+            content = self.client.get(self.url("list")).content.decode()
+            self.assertIn('data-undo="off"', content)
+            self.assertNotIn('data-action="undo"', content)
+
+    def test_undo_with_another_backend(self):
+        calls = []
+
+        class Backend:
+            CannotUndo = undo.CannotUndo
+
+            def record(self, request, config, parent, parent_pks, label=""):
+                calls.append(("record", label))
+                return "step"
+
+            def finish(self, step, config):
+                calls.append(("finish", step))
+
+            def discard(self, step):
+                calls.append(("discard", step))
+
+            def undo(self, request, config, parent):
+                calls.append(("undo",))
+                return "Delete"
+
+            def redo(self, request, config, parent):
+                raise undo.CannotUndo("Nothing to redo.")
+
+        with mock.patch.object(QuoteLines, "undo", Backend()):
+            self.client.post(self.url("delete"), {"ids": self.pk("Door")})
+            self.assertContains(self.client.post(self.url("undo")), "Undone: Delete")
+            self.assertEqual(self.client.post(self.url("redo")).status_code, 400)
+        self.assertEqual(calls, [("record", "Delete"), ("finish", "step"), ("undo",)])
+        self.assertFalse(UndoStep.objects.exists())
+
+    def test_records_changed_signal(self):
+        seen = []
+
+        def receiver(sender, action, pks, fields, **kwargs):
+            seen.append((sender, action, sorted(pks)))
+
+        records_changed.connect(receiver)
+        try:
+            self.client.post(self.url("delete"), {"ids": self.pk("Door")})
+            self.client.post(self.url("toggle_all"), {"collapsed": "1"})
+        finally:
+            records_changed.disconnect(receiver)
+        actions = [action for _, action, _ in seen]
+        self.assertEqual(actions[0], "delete")
+        self.assertEqual(seen[0][2], [self.lines["Door"].pk])
+        self.assertIn("order", actions)
+        self.assertEqual(actions[-1], "collapse")
+        self.assertTrue(all(sender is QuoteLines for sender, _, _ in seen))
 
     def test_move_branch(self):
         self.client.post(self.url("move"), {
@@ -507,9 +592,12 @@ class LayoutTests(TestCase):
         response = self.client.post(url, {"width": ""})
         self.assertNotContains(response, "is-adjustable")
 
-    def test_print_stub(self):
+    def test_print_page_of_an_empty_list(self):
         url = reverse("kitchen:quotelines:print", kwargs={"parent_pk": self.quote.pk})
-        self.assertContains(self.client.get(url), "README")
+        response = self.client.get(url)
+        self.assertContains(response, "<!DOCTYPE html>")
+        self.assertContains(response, "window.print()")
+        self.assertNotContains(response, "<tbody>")
 
 
 class FormTests(TestCase):

@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 
 from . import export, prefs, undo
+from .config import format_value
 
 
 
@@ -59,16 +60,19 @@ class ShoveboxView(View):
 
     def undoable(self, label, action, parent_pks=None):
         """Run ``action`` (returns a response) with an undo snapshot taken before it."""
-        step = undo.record(self.request, self.config, self.parent, parent_pks or [self.parent.pk], label)
+        backend = self.config.undo_backend()
+        if backend is None:   # undo is off: the app has its own mechanism (or none)
+            return action()
+        step = backend.record(self.request, self.config, self.parent, parent_pks or [self.parent.pk], label)
         try:
             response = action()
         except BaseException:
-            undo.discard(step)
+            backend.discard(step)
             raise
         if response.status_code >= 400:
-            undo.discard(step)
+            backend.discard(step)
         else:
-            undo.finish(step, self.config)
+            backend.finish(step, self.config)
         return response
 
     def widget(self, status=200, headers=None, **extra):
@@ -349,12 +353,15 @@ class UndoView(ShoveboxView):
     redo = False
 
     def post(self, request, parent_pk):
+        backend = self.config.undo_backend()
+        if backend is None:
+            raise Http404("Undo is off for this list.")
         try:
             if self.redo:
-                label = undo.redo(request, self.config, self.parent)
+                label = backend.redo(request, self.config, self.parent)
             else:
-                label = undo.undo(request, self.config, self.parent)
-        except undo.CannotUndo as error:
+                label = backend.undo(request, self.config, self.parent)
+        except getattr(backend, "CannotUndo", undo.CannotUndo) as error:
             return HttpResponseBadRequest(str(error), content_type="text/plain; charset=utf-8")
         if self.redo:
             message = _("Redone: %(action)s") % {"action": label} if label else _("Redone")
@@ -426,9 +433,36 @@ class WidthView(ShoveboxView):
 
 
 class PrintView(ShoveboxView):
-    """GET: the popup behind "Print…". By default a stub that says where to build
-    printing in; set ShoveboxConfig.print_template, or replace this view."""
+    """GET: the print page behind "Print…" (opened in a new tab): every record,
+    collapsed branches included, with the totals; the page opens the browser's print
+    dialog. ?popup=1 gives ShoveboxConfig.print_popup_template instead, when set."""
 
     def get(self, request, parent_pk):
-        context = {"title": _("Print"), "parent": self.parent, "config": self.config}
-        return TemplateResponse(request, self.config.print_template, context)
+        config = self.config
+        if request.GET.get("popup") and config.print_popup_template:
+            context = {"title": _("Print"), "parent": self.parent, "config": config}
+            return TemplateResponse(request, config.print_popup_template, context)
+        headers, rows, totals = export.export_rows(config, request, self.parent)
+        columns = config.columns
+        printed = []
+        for row in rows:
+            cells = []
+            for column, value in zip(columns, row["values"]):
+                cells.append({
+                    "text": format_value(value, column.decimals),
+                    "css": column.css + (" is-subtotal" if column.subtotal and row["has_children"] else ""),
+                })
+            printed.append({**row, "cells": cells})
+        footer = [{"text": format_value(totals.get(c.name), c.decimals) if c.total else "", "css": c.css}
+                  for c in columns]
+        context = {
+            "title": config.label or str(self.parent),
+            "parent": self.parent,
+            "config": config,
+            "number_label": config.number_label,
+            "columns": columns,
+            "rows": printed,
+            "footer": footer if any(c.total for c in columns) else None,
+            "autoprint": request.GET.get("autoprint", "1") != "0",
+        }
+        return TemplateResponse(request, config.print_template, context)
