@@ -24,10 +24,6 @@ msgstr "Ins"
 msgid "Insert record before"
 msgstr "Record invoegen ervoor"
 
-msgctxt "key"
-msgid "Shift+Ins"
-msgstr "Shift+Ins"
-
 msgid "Copy"
 msgstr "Kopiëren"
 

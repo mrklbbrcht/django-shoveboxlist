@@ -961,6 +961,11 @@
   document.addEventListener("scroll", () => closeMenu(), true);
 
   // ---------------------------------------------------------------- structure keys
+  /** Insert alone. Ctrl+Insert and Shift+Insert keep their Windows meaning in a field
+   *  (copy and paste); "insert before" is in the menu. */
+  const isInsert = (event) =>
+    event.key === "Insert" && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+
   /** Nothing has the focus (an empty list has no records to click): the only list on
    *  the page that can be edited, if there is just one. */
   function onlyList(event) {
@@ -973,12 +978,12 @@
     if (event.defaultPrevented) return;
     const row = rowFor(event);
     const list = row?.closest(LIST) || event.target.closest?.(LIST) ||
-      (event.key === "Insert" ? onlyList(event) : null);   // only Insert: Ctrl+C etc. stay the page's
+      (isInsert(event) ? onlyList(event) : null);   // only Insert: Ctrl+C etc. stay the page's
     if (!isEditing(list)) return;
     const inText = event.target.matches?.("input[type=text], input[type=number], textarea, select");
     const ctrl = event.ctrlKey || event.metaKey;
     let action = null;
-    if (event.key === "Insert") action = event.shiftKey ? "insert-before" : "insert";
+    if (isInsert(event)) action = "insert";
     else if (event.altKey && event.key === "ArrowUp") action = "move-up";
     else if (event.altKey && event.key === "ArrowDown") action = "move-down";
     else if (!inText && ctrl && event.key.toLowerCase() === "c") action = "copy";

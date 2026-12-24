@@ -246,7 +246,7 @@ Every change is saved immediately. Right-click (long-press on touch screens) for
 | Next / previous record type | the round button | Ctrl+↓ (or Alt+T) / Ctrl+↑ |
 | Popup editor | double-click | Alt+Enter |
 | Move (with branch) | drag the number up or down | Alt+↑ / Alt+↓ |
-| Insert a record | menu | Insert (Shift+Insert: before) |
+| Insert a record | menu (also "before") | Insert |
 | Select | Ctrl/⌘+click one, Shift+click anywhere in another record a range | Shift+↑ / ↓ from the record you are in, Ctrl+A all, Escape none |
 | Copy / cut / paste | menu | Ctrl+C / Ctrl+X / Ctrl+V (Shift: before); in a field without selected text, Ctrl+C / Ctrl+X copy / cut the record |
 | Delete | menu | Delete |
