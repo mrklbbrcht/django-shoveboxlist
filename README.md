@@ -75,11 +75,15 @@ IP>:8000/` there.
 Requirements: Python 3.10+, Django 5.2 or 6.0, `django.contrib.auth` and sessions.
 Optional: `xlsxwriter` (Excel export), `django-crispy-forms` (popup editor layout).
 
-**1. Install and migrate.** Version 2 is a pre-release on PyPI, so add `--pre`:
+**1. Install and migrate.**
 
 ```bash
-pip install --pre django-shoveboxlist
+pip install django-shoveboxlist
 ```
+
+Coming from version 1 (0.9.x)? Version 2 is a rewrite and does not work with code written for
+version 1: stay there with `pip install "django-shoveboxlist<2"`, or see the
+[changelog](https://github.com/mrklbbrcht/django-shoveboxlist/blob/master/CHANGELOG.md).
 
 Add `"shoveboxlist"` to `INSTALLED_APPS` and run `python manage.py migrate`. The app has three
 tables of its own: the clipboard and the settings of logged-in users, and the undo steps.
@@ -367,7 +371,7 @@ python manage.py sbl_benchmark --records 200 1000   # time rendering a whole lis
 
 Layout: `src/shoveboxlist/` (the app), `demo/` (a project with the kitchen quote),
 `tests/` (core tests). Version 1 (inline formsets, Django + vanilla JavaScript) is the tag
-`v1` / the `v1` branch.
+`v1.0` / the `v1` branch.
 
 ## History
 
