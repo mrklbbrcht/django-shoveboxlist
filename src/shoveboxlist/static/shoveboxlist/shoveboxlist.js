@@ -1558,7 +1558,15 @@
     tip.style.left = `${left}px`;
   }
 
+  /** A number that does not fit in its column: its tip shows it in full. */
+  function tipForNumber(cell) {
+    if (!cell) return;
+    if (cell.scrollWidth > cell.clientWidth) cell.dataset.sblTip = cell.querySelector(".sbl-number")?.textContent || "";
+    else delete cell.dataset.sblTip;
+  }
+
   document.addEventListener("pointerover", (event) => {
+    tipForNumber(event.target.closest?.(`${ROW} .sbl-num`));
     const element = event.target.closest?.(`${TIPPABLE}, [data-sbl-tip]`);
     if (!element || element === tipFor) return;
     if (element.hasAttribute("title")) {

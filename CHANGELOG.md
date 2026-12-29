@@ -7,6 +7,8 @@
   direction you start in, keep the two apart. The records move along on the screen with their new
   numbers (with [SortableJS](https://github.com/SortableJS/Sortable) 1.15.7, included). Escape
   while dragging puts them back.
+- A number that does not fit in its column shows in full in a tooltip. `number_width` sets the
+  width of that column; the demo now has room for its deepest level.
 - A record moved to just behind a collapsed one no longer disappears into its hidden branch.
 
 ## 2.0.1
