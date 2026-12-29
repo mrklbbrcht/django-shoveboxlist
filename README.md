@@ -2,7 +2,8 @@
 
 **A hierarchical list widget for Django that is a table and a tree at the same time.**
 Every record is a row with columns, and you *shove* it left or right to change its level in the
-tree. Numbering (1, 1.1, 1.1.2 …), subtotals and totals follow automatically.
+tree; you drag it up or down to move it. Numbering (1, 1.1, 1.1.2 …), subtotals and totals
+follow automatically.
 Version 2 is built on [htmx](https://htmx.org): every change is saved as you make it.
 
 ![A quote as a shoveboxlist](https://raw.githubusercontent.com/mrklbbrcht/django-shoveboxlist/master/docs/images/overview.png)
@@ -31,11 +32,18 @@ anything that is a list of lines with a structure of titles, items and comments.
   follows from order and level; a record is at most one level deeper than the one above it.
 - **Shoving**: drag the grip sideways (or Ctrl+←/→, Alt+←/→) to change a record's level, with or without
   what is under it. The numbering follows live.
+- **Moving**: drag the same grip (or the number) up or down (or Alt+↑/↓) to move a record, or all
+  selected records, with everything under them. The records and their numbers move along while you
+  drag; Escape puts them back. A dead zone keeps shoving and moving apart.
+- **Numbering your way**: a prefix per list (143A.1, 143A.1.1 …), a numbering function of your
+  own, and record types without a number (comments, by default). A number too long for its column
+  shows in full in a tooltip.
 - **Record types** with their own columns and colours: items, titles and comments by
   default (an item can be a price item, a line of a bill of quantities, …) (`visible_for="NT"` per column); a 3D button cycles through them.
 - **Saved as you type**: one field at a time, with validation; computed columns, subtotals per
-  title and totals are refreshed without disturbing your typing.
-- **Structure**: insert, delete, move up/down, drag & drop, cut/copy/paste with branches —
+  title and totals are refreshed without disturbing your typing. Text you are still typing is
+  saved before any other action; insert a record and go on typing right away.
+- **Structure**: insert, delete and cut/copy/paste with branches —
   also between two lists (another quote) and between browsers of the same user.
 - **Undo and redo** of every change, refused when someone else changed the list since.
 - **Expand and collapse** branches; **export** to Excel with outline groups per level, or CSV.
@@ -66,7 +74,8 @@ python manage.py runserver
 ```
 
 Open <http://localhost:8000/>: a kitchen quote. The header has a theme picker (all Bootswatch
-themes, dark mode) and a language switch. To try it on a phone or tablet on your network, start
+themes, dark mode), a language switch and a *Reference* field, the prefix of the numbers.
+To try it on a phone or tablet on your network, start
 the server with `python manage.py runserver 0.0.0.0:8000` and open `http://<your computer's
 IP>:8000/` there.
 
@@ -213,6 +222,22 @@ Hooks (class methods) to override: `has_permission(request, parent)` (may view),
 `can_edit(request, parent)` (read-only when False), `get_queryset(request, parent)`,
 `new_item(request, parent)` (defaults of inserted records), `copy_item(item, parent)` (also copy
 related objects), `environment_theme(request)`, `client_messages()` (texts of the script).
+
+**A prefix for the numbers.** For a list that is part of a larger file, whose numbers start with
+its reference (143A.1, 143A.1.1 …; here `reference` is a field of your own on the quote):
+
+```python
+class QuoteLines(ShoveboxConfig):
+    ...
+    number_width = "18ch"      # room for the number itself; the prefix comes on top
+
+    @classmethod
+    def number_prefix(cls, request, parent):
+        return f"{parent.reference}." if parent.reference else ""
+```
+
+The prefix is also in the export and on the print page, and follows live while shoving and
+dragging. With a `numbering` function of your own, the numbers follow when you let go.
 
 ### `Column(name, …)` and `Computed(name, func=None, …)`
 
