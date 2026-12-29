@@ -247,6 +247,9 @@ class ShoveboxConfig:
     # a crispy FormHelper if you like). Default: generated from the editable columns.
     form: type[forms.ModelForm] | None = None
     edit_form: type[forms.ModelForm] | None = None  # another form for the popup only (default: form)
+    # The column that gets the focus in a record just inserted, e.g. "description".
+    # None, or not editable in that record: its first field.
+    insert_focus: str | None = None
     template_name = "shoveboxlist/widget.html"
     dialog_template = "shoveboxlist/dialog.html"
     # "Print…": a print page in a new tab (every record, totals, the browser's print
@@ -275,6 +278,8 @@ class ShoveboxConfig:
             return
         if cls.model is None or cls.parent_field is None:
             raise TypeError(f"{cls.__name__} needs both 'model' and 'parent_field'.")
+        if cls.insert_focus and cls.insert_focus not in {c.name for c in cls.columns}:
+            raise ValueError(f"{cls.__name__}.insert_focus: there is no column {cls.insert_focus!r}.")
         cls._row_form = None
         form_class = cls.form
         for column in cls.columns:

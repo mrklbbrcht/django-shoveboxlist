@@ -269,6 +269,17 @@ class StructureTests(TestCase):
         self.client.post(self.url("insert"), {"target": self.pk("Materials"), "place": "after"})
         self.assertEqual(self.outline()[1], (1, ""))
 
+    def test_insert_focuses_the_configured_column(self):
+        self.assertContains(self.client.post(self.url("insert")), 'data-autofocus="description"', count=1)
+        with mock.patch.object(QuoteLines, "insert_focus", None):
+            self.assertContains(self.client.post(self.url("insert")), 'data-autofocus=""', count=1)
+
+    def test_insert_focus_must_be_a_column(self):
+        with mock.patch.object(QuoteLines, "insert_focus", "nonsense"), \
+                mock.patch.object(QuoteLines, "_bound", False):
+            with self.assertRaisesMessage(ValueError, "nonsense"):
+                QuoteLines.prepare()
+
     def test_insert_into_empty_list(self):
         empty = Quote.objects.create(description="Empty")
         self.client.post(self.url("insert", empty), {"target": ""})

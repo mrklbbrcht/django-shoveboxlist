@@ -77,7 +77,7 @@ class ShoveboxView(View):
 
     def widget(self, status=200, headers=None, **extra):
         """The whole list. ``extra`` reaches the templates: focus_pk (record to focus),
-        select_pks (records to select), deleted (how many were deleted)."""
+        focus_column (its column to focus), select_pks (records to select), deleted (how many were deleted)."""
         context = self.config.build(self.request, self.parent)
         context.update(extra)
         response = TemplateResponse(self.request, self.config.template_name, context, status=status)
@@ -262,7 +262,7 @@ class InsertView(StructureView):
             item = self.config.insert(request, self.parent, target_pk, place)
         except LookupError:
             return self.bad_request(_("That record no longer exists."))
-        return self.widget(focus_pk=item.pk)
+        return self.widget(focus_pk=item.pk, focus_column=self.config.insert_focus)
 
 
 class DeleteView(StructureView):

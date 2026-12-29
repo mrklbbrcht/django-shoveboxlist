@@ -12,6 +12,7 @@ class QuoteLines(ShoveboxConfig):
     form = QuoteLineForm          # widgets, validation, labels and the popup: from the form
     url_namespace = "kitchen:quotelines"   # the urls are included inside the "kitchen" app
     max_level = 6
+    insert_focus = "description"            # start typing right after inserting a record
     types = dict(QuoteLine.RecordType.choices)
     # Until a user saves their own settings: a list they can widen or narrow by dragging
     # its lower-right corner (remembered per user).

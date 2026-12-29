@@ -696,9 +696,13 @@
       }
       const fresh = list.querySelector("[data-autofocus]");
       if (fresh) {
+        const column = fresh.dataset.autofocus;   // ShoveboxConfig.insert_focus
         fresh.removeAttribute("data-autofocus");
-        (fresh.querySelector(".sbl-input") || fresh).focus();
-        fresh.scrollIntoView({ block: "nearest" });
+        const wanted = column && fresh.querySelector(`.sbl-cell.${CSS.escape(`col-${column}`)} .sbl-input`);
+        const field = usable(wanted) ? wanted : [...fresh.querySelectorAll(".sbl-input")].find(usable);
+        (field || fresh).focus({ preventScroll: true });
+        scrollAfterSwap.delete(list.id);          // show the new record, not the old position
+        reveal(list, fresh);
         focusAfterSwap = null;
         focusRecord = null;
       }

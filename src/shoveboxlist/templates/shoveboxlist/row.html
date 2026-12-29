@@ -1,4 +1,4 @@
-{% load i18n %}<div class="sbl-row{% if row.cut %} is-cut{% endif %}" role="row" tabindex="-1" id="{{ row.dom_id }}"{% if row.pk == focus_pk %} data-autofocus{% endif %} data-pk="{{ row.pk }}" data-level="{{ row.level }}"
+{% load i18n %}<div class="sbl-row{% if row.cut %} is-cut{% endif %}" role="row" tabindex="-1" id="{{ row.dom_id }}"{% if row.pk == focus_pk %} data-autofocus="{{ focus_column|default:'' }}"{% endif %} data-pk="{{ row.pk }}" data-level="{{ row.level }}"
      data-type="{{ row.recordtype }}"{% if not row.numbered %} data-unnumbered="{{ row.hidden_numbers }}"{% endif %} aria-level="{{ row.aria_level }}"
      {% if row.has_children %}aria-expanded="{{ row.collapsed|yesno:'false,true' }}"{% endif %}
      style="--level: {{ row.level }};">

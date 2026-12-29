@@ -199,6 +199,7 @@ pages already load htmx. If you include the URLs inside an app namespace, tell t
 | `indent` | `"1.5rem"` | one step of indentation |
 | `form` | generated from the editable columns | the ModelForm behind the cells, the autosave and the popup |
 | `edit_form` | `form` | another ModelForm for the popup only |
+| `insert_focus` | the first field | column that gets the focus in a new record, e.g. `"description"` |
 | `dialog_template` | `shoveboxlist/dialog.html` | `shoveboxlist/dialog_crispy.html` for crispy-forms |
 | `print_template` | `shoveboxlist/print.html` | the print page of *Print…* (see [Printing](#printing)) |
 | `print_popup_template` | `None` | a popup of yours shown first by *Print…* |
