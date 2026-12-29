@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- The grip now also moves records up or down, like the number already did: one record or the whole
+  selection, with everything under them. Sideways it still shoves: a vertical dead zone, and the
+  direction you start in, keep the two apart. The records move along on the screen with their new
+  numbers (with [SortableJS](https://github.com/SortableJS/Sortable) 1.15.7, included). Escape
+  while dragging puts them back.
+- A record moved to just behind a collapsed one no longer disappears into its hidden branch.
+
 ## 2.0.1
 
 Recommended for everyone on 2.0.0: it could lose text that was still being typed.

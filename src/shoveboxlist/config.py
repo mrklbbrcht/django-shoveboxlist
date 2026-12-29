@@ -639,7 +639,8 @@ class ShoveboxConfig:
             if target_pk is not None and target is None:
                 raise LookupError(target_pk)
             levels = [getattr(i, cls.level_field) for i in items]
-            order, new_levels = move_block(levels, moved, target, place, cls.max_level)
+            collapsed = [n for n, i in enumerate(items) if getattr(i, cls.collapsed_field, False)]
+            order, new_levels = move_block(levels, moved, target, place, cls.max_level, collapsed)
             cls._apply_order([items[n] for n in order], new_levels)
 
     @classmethod

@@ -192,17 +192,37 @@ def fit_block(previous: int | None, following: int | None, block: Sequence[int])
     return [max(0, level + delta) for level in block]
 
 
+def _collapsed_before(levels: Sequence[int], rest: Sequence[int], gap: int, collapsed: set[int]) -> int | None:
+    """Position in ``rest`` of the outermost collapsed record whose branch the gap is in
+    or right behind, else None."""
+    found = None
+    level = None
+    for position in range(gap - 1, -1, -1):
+        current = levels[rest[position]]
+        if level is None or current < level:     # the record before the gap, or an ancestor of it
+            level = current
+            if (rest[position] in collapsed and position + 1 < len(rest)
+                    and levels[rest[position + 1]] > current):
+                found = position
+        if level == 0:
+            break
+    return found
+
+
 def move_block(
     levels: Sequence[int],
     indices: Iterable[int],
     target: int | None,
     place: str = "after",
     max_level: int | None = None,
+    collapsed: Iterable[int] = (),
 ) -> tuple[list[int], list[int]]:
     """Move records (with their branches) before or after ``target``.
 
     ``target`` None means: to the end. Returns ``(order, new_levels)`` where
-    ``order`` lists the original indices in their new order.
+    ``order`` lists the original indices in their new order. Behind a record in
+    ``collapsed`` that has a branch, the block lands behind that (hidden) branch and
+    not inside it, where it would disappear from the screen.
     """
     moved = branch_indices(levels, indices)
     moved_set = set(moved)
@@ -214,6 +234,11 @@ def move_block(
     else:
         gap = rest.index(target) + (1 if place == "after" else 0)
     previous = levels[rest[gap - 1]] if gap > 0 else None
+    closed = _collapsed_before(levels, rest, gap, set(collapsed))
+    if closed is not None:
+        while gap < len(rest) and levels[rest[gap]] > levels[rest[closed]]:
+            gap += 1
+        previous = levels[rest[closed]] - 1      # at most the level of the collapsed record
     following = levels[rest[gap]] if gap < len(rest) else None
     block = fit_block(previous, following, [levels[i] for i in moved])
     order = rest[:gap] + moved + rest[gap:]

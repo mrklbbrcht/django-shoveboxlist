@@ -49,7 +49,7 @@ anything that is a list of lines with a structure of titles, items and comments.
 - **Keyboard like a spreadsheet**: arrows, Enter, PageUp/PageDown go from record to record in the
   same column; Shift+arrows select.
 - **Translatable** (English, Dutch included), **keyboard and touch friendly**, ARIA `treegrid`.
-- **Small**: htmx plus one script of its own; no other JavaScript libraries.
+- **Small**: htmx, SortableJS (included) and one script of its own.
 
 ## Try the demo
 
@@ -178,7 +178,7 @@ path("quote/<int:parent_pk>/lines/", include(QuoteLines.urls())),
 </body>
 ```
 
-`{% shoveboxlist_media %}` loads the stylesheets, htmx 2 (from jsDelivr) and the script. In
+`{% shoveboxlist_media %}` loads the stylesheets, htmx 2 (from jsDelivr), SortableJS (included) and the script. In
 production, host htmx yourself and set `SHOVEBOXLIST_HTMX_URL`, or set it to `""` when your
 pages already load htmx. If you include the URLs inside an app namespace, tell the list:
 `url_namespace = "myapp:quotelines"`.
@@ -254,7 +254,8 @@ Every change is saved immediately. Right-click (long-press on touch screens) for
 | Shove the selection | select, then shove one of them | the same |
 | Next / previous record type | the round button | Ctrl+↓ (or Alt+T) / Ctrl+↑ |
 | Popup editor | double-click | Alt+Enter |
-| Move (with branch) | drag the number up or down | Alt+↑ / Alt+↓ |
+| Move (with branch) | drag the number or the grip up or down | Alt+↑ / Alt+↓ |
+| Move the selection | select, then drag one of them up or down | the same |
 | Insert a record | menu (also "before") | Insert |
 | Select | Ctrl/⌘+click one, Shift+click anywhere in another record a range | Shift+↑ / ↓ from the record you are in, Ctrl+A all, Escape none |
 | Copy / cut / paste | menu | Ctrl+C / Ctrl+X / Ctrl+V (Shift: before); in a field without selected text, Ctrl+C / Ctrl+X copy / cut the record |
@@ -265,6 +266,10 @@ Every change is saved immediately. Right-click (long-press on touch screens) for
 | Export to Excel | menu | |
 | Print | menu | |
 | Wider / narrower | drag the lower-right corner (width setting "adjustable") | |
+
+The grip does both: sideways it shoves, up or down it moves. The direction you start in counts
+until you let go, and going up or down only starts after about half a record, so a hand that
+is not quite steady still shoves. Escape while dragging puts the records back.
 
 Clipboard keys and Delete act on records when a record has focus (click its number, press Escape
 in a field, or select with Shift+↑ / ↓: the focus then goes to the record). In a field, Ctrl+C and

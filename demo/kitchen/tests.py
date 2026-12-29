@@ -382,6 +382,11 @@ class StructureTests(TestCase):
         self.assertContains(response, "data-select")
         self.assertEqual(self.outline()[-1], (1, "Base"))
 
+    def test_media_loads_sortable_before_the_list_script(self):
+        from shoveboxlist.templatetags.shoveboxlist import shoveboxlist_media
+        media = shoveboxlist_media()
+        self.assertLess(media.index("vendor/Sortable.min.js"), media.index("shoveboxlist/shoveboxlist.js"))
+
     def test_move_into_own_branch_is_refused(self):
         response = self.client.post(self.url("move"), {
             "ids": self.pk("Materials"), "target": self.pk("Door"), "place": "after"})

@@ -13,7 +13,8 @@
  *     re-applied after every swap;
  *   - the popup editor (<dialog>), opened by double-click or Alt+Enter;
  *   - Alt+T (or Ctrl+↓): next record type;
- *   - context menu, vertical drag & drop (grab the number), clipboard keys;
+ *   - context menu, clipboard keys, vertical drag & drop (by the number or the grip,
+ *     with SortableJS: vendor/Sortable.min.js);
  *   - error handling: 422 (validation) is swapped, 409 (conflict) reloads the list.
  * Everything else is plain htmx attributes rendered by the server.
  */
@@ -184,7 +185,7 @@
     if (list.dataset.numbering !== "dotted") return;
     const counters = [];
     const unnumbered = [];       // levels of the unnumbered records this one is under
-    for (const row of list.querySelectorAll(ROW)) {
+    for (const row of rowsOf(list)) {
       const level = Number(row.style.getPropertyValue("--level") || row.dataset.level);
       while (unnumbered.length && unnumbered[unnumbered.length - 1] >= level) unnumbered.pop();
       const depth = level - unnumbered.length;
@@ -969,7 +970,7 @@
   // ================================================================ phase 3: structure
 
   const isEditing = (list) => list?.classList.contains("is-editing");
-  const rowsOf = (list) => [...list.querySelectorAll(ROW)];
+  const rowsOf = (list) => [...list.querySelectorAll(`${ROW}:not(.sbl-ghost)`)];   // not the copy at the pointer
 
   /** The records an action works on: the selection, else the record given. */
   function idsFor(list, row) {
@@ -1173,6 +1174,7 @@
     const list = event.target.closest(LIST);
     if (!isEditing(list) || event.shiftKey) return;   // Shift+right-click: the browser's own menu
     event.preventDefault();
+    press = null;   // a long press opens the menu, it does not drag
     const row = event.target.closest(ROW);
     if (row) currentRow = row.id;
     openMenu(list, row, event.clientX, event.clientY);
@@ -1256,75 +1258,208 @@
   });
 
   // ---------------------------------------------------------------- vertical drag & drop
-  // Grab a record by its number and drop it between two others. The selection
-  // (or the record) moves with its branches; the server fits the level.
-  let drag = null;
+  // Drag a record up or down by its number or its grip; the selection (or the record)
+  // moves with its branches. SortableJS moves the rows on the screen, the server saves
+  // the new order and fits the level.
+  //
+  // The grip also shoves sideways, so there the first direction decides for the whole
+  // gesture: a record is only lifted when the pointer leaves a vertical dead zone, and
+  // moved more up/down than sideways, before the record was shoved a level.
+  const DEAD_ZONE = 0.6;          // on the grip: part of the height of a record
+  const NUMBER_DEAD_ZONE = 6;     // on the number, which does not shove (px)
+  const sortables = new Map();    // list id -> Sortable
+  let press = null;               // pointer down on a number or grip, direction not decided
+  let drag = null;                // records being moved
+  let dropped = null;             // moved on the screen, not yet confirmed by the server
+  let pinned = null;              // { grip, value }: the grip that lifted a record does not shove
 
-  document.addEventListener("pointerdown", (event) => {
-    const handle = event.target.closest(".sbl-num");
-    if (!handle || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const row = handle.closest(ROW);
+  function sortableFor(list) {
+    const body = list.querySelector(".sbl-body");
+    if (!body || !window.Sortable) return null;
+    const known = sortables.get(list.id);
+    if (known?.el === body) return known;
+    known?.destroy();             // the list has been rendered again
+    const sortable = new window.Sortable(body, {
+      draggable: ROW,
+      handle: ".sbl-num, .sbl-shove",
+      direction: "vertical",
+      forceFallback: true,        // pointer events: the browser's own drag & drop has no dead zone
+      fallbackTolerance: Infinity,   // until the pointermove below lifts the record
+      fallbackClass: "sbl-ghost",
+      ghostClass: "is-moving",
+      animation: 120,
+      scrollSensitivity: 50,
+      onStart: startDrag,
+      onChange: previewMove,
+      onEnd: endDrag,
+    });
+    sortables.set(list.id, sortable);
+    return sortable;
+  }
+
+  window.addEventListener("pointerdown", (event) => {
+    if (drag || !event.isPrimary) return;
+    press = null;
+    const handle = event.target.closest?.(".sbl-num, .sbl-shove");
+    const row = handle?.closest(ROW);
     const list = row?.closest(LIST);
-    if (!row || !isEditing(list)) return;
-    drag = { list, row, startY: event.clientY, active: false, target: null, place: null };
-  });
+    if (!isEditing(list)) return;
+    const sortable = sortableFor(list);
+    if (!sortable) return;
+    const mayDrag = event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    sortable.option("disabled", !mayDrag);
+    sortable.option("fallbackTolerance", Infinity);
+    if (!mayDrag) return;
+    const grip = handle.matches(".sbl-shove") ? handle : null;
+    press = { row, sortable, grip, value: grip?.value, x: event.clientX, y: event.clientY };
+  }, true);
 
-  function startDrag() {
-    const { list, row } = drag;
-    drag.ids = selectionOf(list).has(row.dataset.pk) ? idsFor(list, row) : [row.dataset.pk];
-    drag.moving = new Set();
-    for (const pk of drag.ids) {
-      const r = list.querySelector(`${ROW}[data-pk="${pk}"]`);
-      if (r) branchRows(r).forEach((b) => drag.moving.add(b));
+  // Runs before SortableJS sees the same movement.
+  window.addEventListener("pointermove", (event) => {
+    if (!press || !event.isPrimary) return;
+    const { row, sortable, grip, value, x, y } = press;
+    if (!row.isConnected || (grip && grip.value !== value)) { press = null; return; }   // shoved
+    const dx = Math.abs(event.clientX - x);
+    const dy = Math.abs(event.clientY - y);
+    if (dy < (grip ? DEAD_ZONE * grip.getBoundingClientRect().height : NUMBER_DEAD_ZONE)) return;
+    if (grip && dy <= dx) return;
+    press = null;
+    if (grip) pinned = { grip, value };
+    sortable.option("fallbackTolerance", 0);
+  }, true);
+
+  for (const type of ["pointerup", "pointercancel"]) {
+    window.addEventListener(type, () => {
+      press = null;
+      setTimeout(() => { if (!drag) pinned = null; }, 0);   // after the grip's own "change"
+    }, true);
+  }
+  for (const type of ["input", "change"]) {
+    window.addEventListener(type, (event) => {
+      if (event.target !== pinned?.grip) return;
+      pinned.grip.value = pinned.value;
+      event.stopImmediatePropagation();
+    }, true);
+  }
+
+  function startDrag(event) {
+    hideTip();
+    const row = event.item;
+    const list = row.closest(LIST);
+    const order = rowsOf(list);
+    const ids = selectionOf(list).has(row.dataset.pk) ? idsFor(list, row) : [row.dataset.pk];
+    const chosen = new Set(ids);
+    const moving = new Set(order.filter((r) => chosen.has(r.dataset.pk)).flatMap(branchRows));
+    const block = order.filter((r) => moving.has(r));
+    drag = { list, body: event.from, row, order, ids, block, gap: null, cancelled: false };
+    drag.gap = gapOf(drag);
+    const ghost = window.Sortable.ghost;
+    if (ghost) {
+      ghost.removeAttribute("id");
+      ghost.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+      if (block.length > 1) ghost.dataset.count = block.length;
     }
-    drag.moving.forEach((r) => r.classList.add("is-moving"));
     document.documentElement.classList.add("sbl-dragging");
-    drag.active = true;
+    // One row stands for all of them; keep it under the pointer when rows above it fold.
+    const top = row.getBoundingClientRect().top;
+    block.forEach((r) => r.classList.toggle("is-carried", r !== row));
+    const shift = row.getBoundingClientRect().top - top;
+    if (scrollsItself(list)) list.scrollTop += shift;
   }
 
-  function clearDrop() {
-    drag?.list.querySelectorAll(".drop-before, .drop-after").forEach((r) => r.classList.remove("drop-before", "drop-after"));
+  /** The records around the ones being moved: [before, after], null at an end of the list. */
+  function gapOf({ list, row, block }) {
+    const rows = rowsOf(list).filter((r) => r === row || !block.includes(r));
+    const at = rows.indexOf(row);
+    return [rows[at - 1] || null, rows[at + 1] || null];
   }
 
-  document.addEventListener("pointermove", (event) => {
+  /** The levels and numbers the records get here (as tree.move_block on the server). */
+  function previewMove() {
     if (!drag) return;
-    if (!drag.active) {
-      if (Math.abs(event.clientY - drag.startY) < 6) return;
-      startDrag();
+    const { list, row, block } = drag;
+    const at = block.indexOf(row);
+    row.before(...block.slice(0, at));
+    row.after(...block.slice(at + 1));
+    const [before, after] = gapOf(drag);
+    const closed = before?.getAttribute("aria-expanded") === "false";
+    const upper = before ? levelOf(before) + (closed ? 0 : 1) : 0;
+    const lower = Math.min(after ? levelOf(after) : 0, upper);
+    const delta = Math.max(lower, Math.min(levelOf(block[0]), upper)) - levelOf(block[0]);
+    const max = Number(list.dataset.maxLevel);
+    let previous = before ? levelOf(before) : -1;
+    for (const r of block) {
+      previous = Math.max(0, Math.min(levelOf(r) + delta, previous + 1, max));
+      r.style.setProperty("--level", previous);
     }
-    event.preventDefault();
-    const { list } = drag;
-    const box = list.getBoundingClientRect();
-    if (event.clientY < box.top + 40) list.scrollTop -= 12;
-    else if (event.clientY > box.bottom - 40) list.scrollTop += 12;
+    previewNumbers(list);
+  }
 
-    clearDrop();
-    drag.target = null;
-    const over = document.elementFromPoint(event.clientX, event.clientY)?.closest(ROW);
-    if (!over || over.closest(LIST) !== list || drag.moving.has(over)) return;
-    const r = over.getBoundingClientRect();
-    drag.place = event.clientY < r.top + r.height / 2 ? "before" : "after";
-    drag.target = over;
-    over.classList.add(drag.place === "before" ? "drop-before" : "drop-after");
-  });
+  function restoreOrder({ list, body, order, row }) {
+    if (!body.isConnected) return;
+    const focused = body.contains(document.activeElement) ? document.activeElement : row;
+    body.append(...order);
+    order.forEach((r) => r.style.setProperty("--level", levelOf(r)));
+    previewNumbers(list);
+    focused.focus({ preventScroll: true });
+  }
 
-  function endDrag(commit) {
+  function endDrag({ originalEvent }) {
     if (!drag) return;
-    if (drag.active) {
-      clearDrop();
-      drag.moving.forEach((r) => r.classList.remove("is-moving"));
-      document.documentElement.classList.remove("sbl-dragging");
-      if (commit && drag.target) {
-        const { ids, target, place } = drag;
-        whenSaved(drag.list, (now) => post(now, "move/", { ids: ids.join(","), target: target.dataset.pk, place }));
-      }
-    }
+    const done = drag;
     drag = null;
+    const { list, row, block, ids, gap } = done;
+    document.documentElement.classList.remove("sbl-dragging");
+    block.forEach((r) => r.classList.remove("is-carried"));
+    // The click that ends the drag is not a click on ▾ / ▸ or a button. SortableJS does
+    // this too, but may then wait for a click that never comes and swallow the next one:
+    // the click below, seen by capturing listeners only, ends that.
+    const swallow = (event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+    const released = () => setTimeout(() => {
+      document.removeEventListener("click", swallow, true);
+      document.documentElement.dispatchEvent(new MouseEvent("click", { cancelable: true }));
+    }, 0);
+    document.addEventListener("click", swallow, true);
+    if (done.cancelled) window.addEventListener("pointerup", released, { capture: true, once: true });
+    else released();
+
+    const [before, after] = gapOf(done);
+    const cancelled = done.cancelled || /cancel$/.test(originalEvent?.type || "");
+    if (!list.isConnected) return;
+    if (cancelled || (before === gap[0] && after === gap[1])) {
+      restoreOrder(done);
+      return;
+    }
+    row.focus({ preventScroll: true });
+    whenSaved(list, (now) => {
+      dropped = done;
+      // Before the next record, not after the previous one: that may hide a collapsed branch.
+      post(now, "move/", { ids: ids.join(","), target: after?.dataset.pk || "", place: "before" });
+    }, { cancel: () => restoreOrder(done) });
   }
-  document.addEventListener("pointerup", () => endDrag(true));
-  document.addEventListener("pointercancel", () => endDrag(false));
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && drag?.active) endDrag(false);
+
+  /** Escape, or the list is rendered again under the drag: put the records back. */
+  function cancelDrag() {
+    if (!drag) return;
+    drag.cancelled = true;
+    // SortableJS has no method for this: end the drag as the browser would.
+    const type = sortables.get(drag.list.id)?.options.supportPointer ? "pointercancel" : "mouseup";
+    document.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+  }
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !drag) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    cancelDrag();
+  }, true);
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    if (drag && event.detail.target === drag.list) cancelDrag();
+  });
+  document.addEventListener("htmx:afterRequest", (event) => {
+    if (!dropped || event.detail.elt !== dropped.list) return;
+    const moved = dropped;
+    dropped = null;
+    if (!event.detail.successful) restoreOrder(moved);
   });
 
   // ================================================================ full width
@@ -1431,7 +1566,7 @@
       element.removeAttribute("title");        // no native tooltip on top of ours
     }
     hideTip();
-    if (event.pointerType === "touch") return;
+    if (event.pointerType === "touch" || drag) return;
     tipFor = element;
     tipTimer = setTimeout(() => showTip(element), 450);
   });

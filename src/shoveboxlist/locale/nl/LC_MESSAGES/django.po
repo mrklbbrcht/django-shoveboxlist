@@ -101,8 +101,8 @@ msgstr "Totaal"
 msgid "No records yet."
 msgstr "Nog geen records."
 
-msgid "Shove: drag, or Ctrl+←/→ or Alt+←/→ (Shift: without what is under it)"
-msgstr "Shoven: slepen, of Ctrl+←/→ of Alt+←/→ (Shift: zonder wat eronder hangt)"
+msgid "Shove: drag sideways, or Ctrl+←/→ or Alt+←/→ (Shift: without what is under it). Move: drag up or down, or Alt+↑/↓"
+msgstr "Shoven: opzij slepen, of Ctrl+←/→ of Alt+←/→ (Shift: zonder wat eronder hangt). Verplaatsen: omhoog of omlaag slepen, of Alt+↑/↓"
 
 msgid "Expand"
 msgstr "Openklappen"

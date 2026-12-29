@@ -191,6 +191,18 @@ def test_move_to_end_and_into_own_branch():
         move_block(SECTIONS, [1], 2, "after")
 
 
+def test_move_behind_a_collapsed_record_stays_visible():
+    #         0  1  2  3  4; record 0 is collapsed and hides 1 and 2
+    levels = [0, 1, 1, 0, 1]
+    # behind the hidden branch, at the level of the collapsed record: not inside it
+    assert move_block(levels, [4], 3, "before", collapsed=[0]) == ([0, 1, 2, 4, 3], [0, 1, 1, 0, 0])
+    assert move_block(levels, [4], 0, "after", collapsed=[0]) == ([0, 1, 2, 4, 3], [0, 1, 1, 0, 0])
+    # a collapsed record without a branch hides nothing
+    assert move_block([0, 0, 1], [2], 0, "after", collapsed=[0]) == ([0, 2, 1], [0, 1, 0])
+    # behind another record nothing changes
+    assert move_block(levels, [1], None, collapsed=[0])[1] == [0, 1, 0, 1, 1]
+
+
 from tree import delete_records  # noqa: E402
 
 

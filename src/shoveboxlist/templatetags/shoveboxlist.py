@@ -57,6 +57,7 @@ def shoveboxlist_media(theme=None):
     css = format_html_join("\n", '<link rel="stylesheet" href="{}">', ((s,) for s in sheets))
     scripts = [
         getattr(settings, "SHOVEBOXLIST_HTMX_URL", HTMX_URL),
+        static("shoveboxlist/vendor/Sortable.min.js"),
         static("shoveboxlist/shoveboxlist.js"),
     ]
     js = format_html_join("\n", '<script src="{}" defer></script>', ((s,) for s in scripts if s))
