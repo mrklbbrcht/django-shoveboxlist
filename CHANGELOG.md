@@ -7,6 +7,9 @@
   direction you start in, keep the two apart. The records move along on the screen with their new
   numbers (with [SortableJS](https://github.com/SortableJS/Sortable) 1.15.7, included). Escape
   while dragging puts them back.
+- New option `ShoveboxConfig.number_prefix(request, parent)`: what every number of a list starts
+  with, e.g. `143A.` for 143A.1, 143A.1.1, …, also in the export and on the print page. The number
+  column gets that much wider. The demo has a *Reference* field to try it.
 - A number that does not fit in its column shows in full in a tooltip. `number_width` sets the
   width of that column; the demo now has room for its deepest level.
 - A record moved to just behind a collapsed one no longer disappears into its hidden branch.

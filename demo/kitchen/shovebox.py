@@ -29,6 +29,10 @@ class QuoteLines(ShoveboxConfig):
     ]
 
     @classmethod
+    def number_prefix(cls, request, parent):
+        return f"{parent.reference}." if parent.reference else ""
+
+    @classmethod
     def environment_theme(cls, request):
         # The demo page can switch between its own look and Bootstrap/Bootswatch:
         # follow it (see views.quote). A real project sets SHOVEBOXLIST_THEME instead.

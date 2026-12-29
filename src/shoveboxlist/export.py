@@ -32,7 +32,7 @@ def export_rows(config, request, parent):
     nodes, totals = build_tree(
         items,
         level_of=lambda item: getattr(item, config.level_field),
-        numbering=config.numbering,
+        numbering=config.numbering_for(request, parent),
         numbered=config.is_numbered,
         sums=sums,
         max_level=config.max_level,
@@ -118,7 +118,7 @@ def xlsx_response(config, request, parent):
     header = book.add_format({"bold": True, "bottom": 1, "bg_color": "#F2F2F2"})
     sheet.write_row(0, 0, headers, header)
     sheet.freeze_panes(1, 0)
-    sheet.set_column(0, 0, 12)
+    sheet.set_column(0, 0, max([12] + [len(row["number"]) + 1 for row in rows]))
     for n, column in enumerate(config.columns, start=1):
         sheet.set_column(n, n, _width(column))
     sheet.outline_settings(True, False, True, False)   # +/- buttons above the groups

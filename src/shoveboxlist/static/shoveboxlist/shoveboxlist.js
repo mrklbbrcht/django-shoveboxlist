@@ -183,6 +183,7 @@
    *  numbers its collapsed branch takes. */
   function previewNumbers(list) {
     if (list.dataset.numbering !== "dotted") return;
+    const prefix = list.dataset.numberPrefix || "";   // ShoveboxConfig.number_prefix
     const counters = [];
     const unnumbered = [];       // levels of the unnumbered records this one is under
     for (const row of rowsOf(list)) {
@@ -198,7 +199,7 @@
         counters[depth] = (counters[depth] || 0) + count;
       }
       const number = row.querySelector(".sbl-number");
-      if (number) number.textContent = skip ? "" : counters.join(".");
+      if (number) number.textContent = skip ? "" : prefix + counters.join(".");
     }
   }
 

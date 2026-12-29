@@ -1,6 +1,16 @@
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from .models import Quote
+
+
+@require_POST
+def reference(request, pk):
+    """Demo: change what the numbers of this quote start with (QuoteLines.number_prefix)."""
+    quote = get_object_or_404(Quote, pk=pk)
+    quote.reference = request.POST.get("reference", "").strip()[:20]
+    quote.save(update_fields=["reference"])
+    return redirect(quote)
 
 
 def index(request):

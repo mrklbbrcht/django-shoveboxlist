@@ -22,6 +22,11 @@
     {% for q in quotes %}{% if q != quote %}<a href="{{ q.get_absolute_url }}">{{ q }}</a>{% endif %}{% endfor %}
     <a href="{% url 'admin:kitchen_quote_change' quote.pk %}">admin</a>
 
+    <form action="{% url 'kitchen:reference' quote.pk %}" method="post">{% csrf_token %}
+      <label for="reference">Reference</label>
+      <input id="reference" name="reference" value="{{ quote.reference }}" maxlength="20" size="8" placeholder="143A" onchange="this.form.submit()">
+    </form>
+
     <form method="get">
       <label for="theme">Page theme</label>
       <select id="theme" name="theme" onchange="this.form.submit()">

@@ -41,6 +41,20 @@ class QuoteLinesTests(TestCase):
         self.assertEqual(ctx["footer"][-1].column.name, "amount")
         self.assertTrue(ctx["footer"][-1].text)
 
+    def test_number_prefix(self):
+        self.quote.reference = "143A"
+        ctx = QuoteLines.build(None, self.quote)
+        self.assertEqual([r.number for r in ctx["rows"]], ["143A.1", "143A.1.1", "143A.1.2", ""])
+        self.assertIn("calc(var(--sbl-num-w, 18ch) + 5ch)", ctx["grid"])
+        _, rows, _ = export_rows(QuoteLines, None, self.quote)
+        self.assertEqual([r["number"] for r in rows], ["143A.1", "143A.1.1", "143A.1.2", ""])
+
+    def test_reference_form_of_the_demo(self):
+        url = reverse("kitchen:reference", args=[self.quote.pk])
+        page = self.client.post(url, {"reference": " 143A "}, follow=True)
+        self.assertContains(page, 'data-number-prefix="143A."')
+        self.assertContains(page, '<span class="sbl-number">143A.1.1</span>')
+
     def test_every_type_numbered_when_unnumbered_types_is_empty(self):
         with mock.patch.object(QuoteLines, "unnumbered_types", ""):
             ctx = QuoteLines.build(None, self.quote)

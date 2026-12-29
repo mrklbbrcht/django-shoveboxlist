@@ -7,6 +7,8 @@ from shoveboxlist.models import ShoveboxItem
 
 class Quote(models.Model):
     description = models.CharField(max_length=120)
+    # Its place in a larger file, e.g. "143A": the numbers become 143A.1, 143A.1.1, …
+    reference = models.CharField(max_length=20, blank=True, default="")
 
     def __str__(self):
         return self.description

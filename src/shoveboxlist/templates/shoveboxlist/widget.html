@@ -7,7 +7,7 @@
      {% if select_pks %}data-select="{{ select_pks|join:',' }}"{% endif %}
      {% if deleted is not None %}data-deleted="{{ deleted }}"{% endif %}
      {% if message %}data-message="{{ message }}"{% endif %}
-     {% if live_numbering %}data-numbering="dotted"{% endif %}
+     {% if live_numbering %}data-numbering="dotted" data-number-prefix="{{ number_prefix }}"{% endif %}
      hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
      style="--sbl-max-level: {{ max_level }};{% if indent %} --sbl-indent-base: {{ indent }};{% endif %}{% if prefs.height %} --sbl-max-height: {{ prefs.height }};{% endif %}{% if prefs.width == "custom" and prefs.custom_width %} width: {{ prefs.custom_width }}px;{% endif %}">
   <style>

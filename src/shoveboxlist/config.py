@@ -270,6 +270,20 @@ class ShoveboxConfig:
             cls.name = cls.__dict__.get("name") or cls.__name__.lower()
             _registry[cls.name] = cls
 
+    @classmethod
+    def number_prefix(cls, request, parent) -> str:
+        """Override: what every number of this list starts with, e.g. ``f"{parent.reference}."``
+        for 143A.1, 143A.1.1, … Unlike a ``numbering`` of your own it keeps the live preview."""
+        return ""
+
+    @classmethod
+    def numbering_for(cls, request, parent) -> Callable:
+        """``numbering`` with the prefix of this list."""
+        prefix = cls.number_prefix(request, parent)
+        if not prefix:
+            return cls.numbering
+        return lambda path, item: f"{prefix}{cls.numbering(path, item)}"
+
     # --- setup ---------------------------------------------------------------
 
     @classmethod
@@ -826,8 +840,11 @@ class ShoveboxConfig:
         }
 
     @classmethod
-    def grid_template(cls) -> str:
-        return " ".join(["var(--sbl-grip-w)", "var(--sbl-type-w)", f"var(--sbl-num-w, {cls.number_width})"]
+    def grid_template(cls, number_prefix="") -> str:
+        number = f"var(--sbl-num-w, {cls.number_width})"
+        if number_prefix:      # number_width is the room for the number itself
+            number = f"calc({number} + {len(number_prefix)}ch)"
+        return " ".join(["var(--sbl-grip-w)", "var(--sbl-type-w)", number]
                         + [c.track for c in cls.columns])
 
     @staticmethod
@@ -865,13 +882,14 @@ class ShoveboxConfig:
             items,
             level_of=lambda item: getattr(item, cls.level_field),
             collapsed_of=lambda item: getattr(item, cls.collapsed_field, False),
-            numbering=cls.numbering,
+            numbering=cls.numbering_for(request, parent),
             numbered=cls.is_numbered,
             sums=sums,
             max_level=cls.max_level,
         )
 
         prefix = f"sbl-{cls.name}-{parent.pk}"
+        number_prefix = cls.number_prefix(request, parent)
         base_url = reverse(f"{cls.namespace()}:list", kwargs={"parent_pk": parent.pk})
         form = cls.editing_form() if editing else None
         clip = cls.clipboard(request)
@@ -938,7 +956,8 @@ class ShoveboxConfig:
             "columns": cls.columns,
             "footer": footer,
             "has_totals": any(c.total for c in cls.columns),
-            "grid": cls.grid_template(),
+            "grid": cls.grid_template(number_prefix),
+            "number_prefix": number_prefix,
             "indent": cls.indent,
             "max_level": cls.max_level,
             "dom_id": prefix,

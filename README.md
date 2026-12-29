@@ -194,6 +194,7 @@ pages already load htmx. If you include the URLs inside an app namespace, tell t
 | `types` | Item / Title / Comment | record types: key → label |
 | `max_level` | `6` | deepest level |
 | `numbering` | `dotted` | `f(path, item) -> str`; `path` is a tuple such as `(1, 2, 3)` |
+| `number_prefix(request, parent)` | `""` | classmethod: what every number of this list starts with, e.g. `"143A."` for 143A.1, 143A.1.1 |
 | `unnumbered_types` | `"C"` | record types without a number, not counted, e.g. `"CX"`; `""` numbers every type |
 | `number_label`, `number_width` | `"#"`, `"9ch"` | the number column |
 | `indent` | `"1.5rem"` | one step of indentation |
