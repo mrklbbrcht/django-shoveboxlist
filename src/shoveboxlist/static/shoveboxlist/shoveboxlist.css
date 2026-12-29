@@ -179,6 +179,7 @@
   text-overflow: ellipsis;   /* the shrinkable field: full text in its title tooltip */
 }
 .sbl-num { font-variant-numeric: tabular-nums; }
+.sbl-row .sbl-num::before { content: "\200B"; }   /* a line high without a number too: it is the drag handle */
 .sbl-twisty { display: inline-block; width: 1.25em; padding: 0; border: 0; background: none; color: var(--sbl-muted); font: inherit; font-size: 1.3em; line-height: 1; vertical-align: -0.08em; }
 button.sbl-twisty { cursor: pointer; border-radius: var(--sbl-radius-sm); }
 button.sbl-twisty:hover { background: color-mix(in srgb, currentColor 12%, transparent); color: var(--sbl-fg); }
@@ -334,7 +335,7 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
 .sbl-form textarea {
   border: 1px solid var(--sbl-border);
   border-radius: var(--sbl-radius-sm);
-  background: var(--sbl-bg);
+  background-color: var(--sbl-bg);   /* not "background": that removes Bootstrap's arrow of a select */
   color: var(--sbl-fg);
   font: inherit;
 }

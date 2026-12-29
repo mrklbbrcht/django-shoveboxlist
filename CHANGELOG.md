@@ -7,7 +7,8 @@
   `ShoveboxConfig.unnumbered_types` (default `"C"`); set it to `""` to number every record
   type, as before, or if `C` means something else in your list (#5).
 - Popup with crispy-forms (#4): the template comment is no longer shown, `Row`/`Column` are side
-  by side, and values in a `FloatingField` are no longer cut off.
+  by side, values in a `FloatingField` are no longer cut off, and choice lists have their arrow.
+- While shoving, the records under a record that cannot go further no longer jump along.
 
 ## 2.0.0
 

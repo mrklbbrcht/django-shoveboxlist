@@ -119,32 +119,48 @@
     const max = Number(list.dataset.maxLevel);
     const only = document.getElementById(`${row.id}-only`)?.value === "1";
     const together = shovingTogether(list, row);
-    const delta = Number(range.value) - levelOf(row);
-    const moveChildren = !only || delta < 0;
+    const rows = [...list.querySelectorAll(ROW)];
 
-    // One pass from top to bottom, as tree.shove_many on the server: every selected
-    // record moves by delta, with its branch (always when moving left); a selected
-    // record inside a moving branch moves once; the level rule clamps every record.
-    let previous = -1;           // level shown for the record above
-    let branchFrom = null;       // original level of the branch now moving
-    for (const r of list.querySelectorAll(ROW)) {
-      const original = levelOf(r);
-      let level = original;
-      if (branchFrom !== null && original > branchFrom) {
-        if (moveChildren) level = original + delta;
-      } else {
-        branchFrom = null;
-        if (together.has(r.dataset.pk)) {
-          level = original + delta;
-          branchFrom = original;
+    const original = rows.map(levelOf);
+
+    // As tree.shove_many on the server: the selected records move from top to bottom,
+    // each with its branch (always when moving left); a selected record inside a moving
+    // branch moves once; a record stops one level below the record above it.
+    const levelsAfter = (delta) => {
+      const moveChildren = !only || delta < 0;
+      let levels = [...original];
+      let movingUntil = -1;
+      rows.forEach((r, n) => {
+        if (n <= movingUntil || !together.has(r.dataset.pk)) return;
+        const old = levels[n];
+        levels[n] = Math.max(0, Math.min(old + delta, n ? levels[n - 1] + 1 : 0, max));
+        if (moveChildren) {
+          for (let j = n + 1; j < levels.length && levels[j] > old; j++) levels[j] += levels[n] - old;
+          movingUntil = n;
+          while (movingUntil + 1 < levels.length && original[movingUntil + 1] > original[n]) movingUntil++;
         }
-      }
-      level = Math.max(0, Math.min(level, previous + 1, max));
-      r.style.setProperty("--level", level);
-      const grip = r.querySelector(".sbl-shove");
-      if (grip && grip !== range) grip.value = level;   // keep each grip on its record
-      previous = level;
+        let previous = -1;
+        levels = levels.map((level) => (previous = Math.max(0, Math.min(level, previous + 1, max))));
+      });
+      return levels;
+    };
+
+    // The server gets the level where the shoved record ends up. When the level rule
+    // stops it earlier than the grip, the others move by that smaller step too.
+    const index = rows.indexOf(row);
+    let delta = Number(range.value) - original[index];
+    let levels = levelsAfter(delta);
+    while (levels[index] - original[index] !== delta) {
+      const reached = levels[index] - original[index];
+      if (Math.abs(reached) >= Math.abs(delta)) break;
+      delta = reached;
+      levels = levelsAfter(delta);
     }
+    rows.forEach((r, n) => {
+      r.style.setProperty("--level", levels[n]);
+      const grip = r.querySelector(".sbl-shove");
+      if (grip && grip !== range) grip.value = levels[n];   // keep each grip on its record
+    });
     range.value = row.style.getPropertyValue("--level");
     previewNumbers(list);
   }
