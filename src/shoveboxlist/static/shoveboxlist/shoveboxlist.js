@@ -415,12 +415,15 @@
 
   // ---- Ctrl+↓ / Ctrl+↑ (Cmd on a Mac): next / previous record type.
   function changeType(row, direction) {
-    const button = row.querySelector("button.sbl-type");
-    if (!button) return;
-    if (direction > 0) { button.click(); return; }
-    const vals = button.getAttribute("hx-vals");
-    button.setAttribute("hx-vals", JSON.stringify({ type: button.dataset.previousType }));
-    try { button.click(); } finally { button.setAttribute("hx-vals", vals); }
+    if (!row.querySelector("button.sbl-type")) return;
+    whenSaved(row.closest(LIST), () => {
+      const button = document.getElementById(row.id)?.querySelector("button.sbl-type");
+      if (!button) return;
+      if (direction > 0) { button.click(); return; }
+      const vals = button.getAttribute("hx-vals");
+      button.setAttribute("hx-vals", JSON.stringify({ type: button.dataset.previousType }));
+      try { button.click(); } finally { button.setAttribute("hx-vals", vals); }
+    });
   }
 
   /** Text the user selected in a field (not the text we selected when arriving). */
@@ -530,7 +533,7 @@
                target.matches(".sbl-input") && isEditing(list) && !hasTextSelection(target)) {
       // Ctrl+C / Ctrl+X in a field without selected text: the whole record (or the selection).
       event.preventDefault();
-      actions[keyLower === "c" ? "copy" : "cut"](list, inRow);
+      run(keyLower === "c" ? "copy" : "cut", list, inRow);
     } else if (key === "F4" && plain && !event.shiftKey && target.matches("select")) {
       // Opens a choice list (Alt+↓ moves the record).
       try { target.showPicker(); } catch (e) { /* not supported: Space still opens it */ }
@@ -611,6 +614,176 @@
     }
   });
 
+  // ---------------------------------------------------------------- save first, then act
+  // A field is saved when it is left ("change"). An action that renders the list again
+  // (insert, shove, move, …) would throw away text that is still being typed, or is on its
+  // way to the server. So every action first saves that text and waits for the answer.
+  const saving = new Map();    // xhr -> { list: id, element }: fields on their way
+  const fieldQueue = [];       // { list: id, element, issue }: fields waiting for their turn
+  const waiters = [];          // { list: id, failed, done }: actions waiting for the fields
+  const unsent = new Set();    // fields that never reached the server (no connection)
+  const isSaving = (id) => [...saving.values(), ...fieldQueue].some((entry) => entry.list === id);
+  const inList = (element) => element?.matches?.(".sbl-input") && element.closest(LIST);
+  const isTyped = (input) => originals.has(input) && valueOf(input) !== originals.get(input);
+
+  /** Save the text being typed now: leaving the field makes the browser send "change". */
+  function commitTyping(list) {
+    for (const input of [...unsent]) {
+      if (input.isConnected && input.closest(LIST) !== list) continue;
+      unsent.delete(input);
+      if (input.isConnected) input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    const active = document.activeElement;
+    if (inList(active) !== list || !isTyped(active)) return;
+    let changed = false;
+    active.addEventListener("change", () => { changed = true; }, { once: true });
+    keepAnchor = true;
+    active.blur();
+    // No event for text that a script or an extension filled in.
+    if (!changed) active.dispatchEvent(new Event("change", { bubbles: true }));
+    if (active.isConnected) active.focus({ preventScroll: true });
+    keepAnchor = false;
+  }
+
+  /** A value the server refused, not yet pointed out: show why, and go to that field. */
+  function refused(list) {
+    // Not .has-error: right after a swap htmx keeps the old class for a moment.
+    const cell = list.querySelector(".sbl-cell[data-error]:not([data-warned])");
+    if (!cell) return false;
+    list.querySelectorAll(".sbl-cell[data-error]").forEach((c) => { c.dataset.warned = ""; });
+    if (cell.dataset.error) toast(cell.dataset.error, null, list);   // (the title may be in use as a tooltip)
+    cell.querySelector(".sbl-input")?.focus();
+    return true;
+  }
+
+  /** Run ``action(list)`` once everything typed in the list is saved. When that fails,
+   *  ``cancel()`` runs instead and the text stays; after a refused value (say, a negative
+   *  quantity) a second try goes ahead. ``force``: a refused value is no obstacle. */
+  function whenSaved(list, action, { force = false, cancel = null } = {}) {
+    commitTyping(list);
+    const finish = (saved) => {
+      const now = document.getElementById(list.id);   // the list may have been rendered again
+      if (saved && now && (force || !refused(now))) action(now);
+      else cancel?.();
+    };
+    if (isSaving(list.id)) waiters.push({ list: list.id, failed: false, done: finish });
+    else finish(true);
+  }
+
+  /** Send the next waiting field; when there is none, run the actions that waited. */
+  function drain(id) {
+    while (![...saving.values()].some((entry) => entry.list === id)) {
+      const next = fieldQueue.findIndex((entry) => entry.list === id);
+      if (next < 0) break;
+      const [{ element, issue }] = fieldQueue.splice(next, 1);
+      if (element.isConnected) issue();
+    }
+    if (isSaving(id)) return;
+    for (const waiter of waiters.filter((w) => w.list === id)) {
+      waiters.splice(waiters.indexOf(waiter), 1);
+      waiter.done(!waiter.failed);
+    }
+  }
+
+  document.addEventListener("htmx:beforeSend", (event) => {
+    const element = event.detail.elt;
+    const list = inList(element);
+    if (list) saving.set(event.detail.xhr, { list: list.id, element });
+  });
+  document.addEventListener("htmx:afterRequest", (event) => {
+    const { xhr } = event.detail;
+    const entry = saving.get(xhr);
+    if (!entry) return;
+    saving.delete(xhr);
+    if (xhr.status === 0) unsent.add(entry.element);
+    if ((xhr.status < 200 || xhr.status >= 300) && xhr.status !== 422) {   // 422: see refused()
+      waiters.forEach((w) => { if (w.list === entry.list) w.failed = true; });
+    }
+    setTimeout(() => drain(entry.list), 0);   // after htmx has sent what it had queued itself
+  });
+
+  // The requests htmx sends for the elements of a record.
+  document.addEventListener("htmx:confirm", (event) => {
+    const { elt: element, issueRequest } = event.detail;
+    const list = element.closest?.(LIST);
+    if (!list || element === list) return;
+    const issue = () => issueRequest(true);
+    if (element.matches(".sbl-input")) {
+      // One field at a time: each sends the version that the one before it returned.
+      if (!isSaving(list.id)) return;
+      event.preventDefault();
+      if (!fieldQueue.some((entry) => entry.element === element)) fieldQueue.push({ list: list.id, element, issue });
+      return;
+    }
+    event.preventDefault();
+    whenSaved(list, issue, {
+      cancel: () => {
+        if (!element.matches(".sbl-shove") || !element.isConnected) return;
+        element.value = levelOf(element.closest(ROW));   // undo the preview
+        previewShove(element);
+      },
+    });
+  });
+
+  // Typed on while the action itself was on its way: put it back in the new list.
+  let typedOn = null;   // { list id, pk, column, value }
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    const { target, requestConfig } = event.detail;
+    const active = document.activeElement;
+    if (!target?.matches?.(LIST) || inList(active) !== target || requestConfig?.verb === "get") return;
+    if (active.matches("select, [type=checkbox], [type=radio]") || !isTyped(active)) return;
+    typedOn = { list: target.id, pk: active.closest(ROW).dataset.pk, column: columnOf(active), value: active.value };
+  });
+
+  function restoreTyped() {
+    if (!typedOn) return;
+    const { list, pk, column, value } = typedOn;
+    typedOn = null;
+    const row = document.getElementById(list)?.querySelector(`${ROW}[data-pk="${pk}"]`);
+    const input = column && row?.querySelector(`.sbl-cell.${CSS.escape(column)} .sbl-input`);
+    if (!input || input.value === value) return;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    if (originals.has(input)) originals.set(input, value);
+  }
+
+  // Keys pressed after Insert, before the new record is there, belong to that record.
+  let typeAhead = null;   // the keys, while a record is being inserted
+  window.addEventListener("keydown", (event) => {
+    if (!typeAhead || event.isComposing) return;
+    if (event.target !== document.body && !event.target.closest?.(LIST)) return;
+    const altGraph = event.getModifierState("AltGraph");
+    if (event.metaKey || ((event.ctrlKey || event.altKey) && !altGraph)) return;
+    if (event.key === "Backspace") {
+      if (typeAhead.length && typeAhead[typeAhead.length - 1] !== "Insert") typeAhead.pop();
+    } else if (event.key.length === 1 || isInsert(event)) {
+      if (!(isInsert(event) && event.repeat)) typeAhead.push(event.key);
+    } else return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  /** The new record has the focus: type what was pressed in the meantime. */
+  function replayKeys(list, row) {
+    const keys = typeAhead || [];
+    typeAhead = null;
+    const stop = keys.indexOf("Insert");
+    const text = (stop < 0 ? keys : keys.slice(0, stop)).join("");
+    if (text) document.execCommand("insertText", false, text);
+    if (stop >= 0) insert(list, row, "after", keys.slice(stop + 1));
+  }
+
+  function insert(list, row, place, keys = []) {
+    if (!window.htmx) return;
+    const mine = typeAhead = keys;
+    const giveUp = () => { if (typeAhead === mine) typeAhead = null; };
+    whenSaved(list, (now) => {
+      // Normally replayKeys() ends it; this is for a request that failed.
+      post(now, "insert/", { target: row?.dataset.pk || "", place }).catch(() => {}).then(() => setTimeout(giveUp, 200));
+    }, { cancel: giveUp });
+  }
+
   // ---------------------------------------------------------------- popup editor
   function dialogFor(list) {
     const id = `${list.id}-dialog`;
@@ -645,7 +818,7 @@
   function openEditor(row) {
     const list = row.closest(LIST);
     if (!list.classList.contains("is-editing")) return;
-    openDialog(list, `${row.dataset.pk}/edit/`);
+    whenSaved(list, (now) => openDialog(now, `${row.dataset.pk}/edit/`), { force: true });
   }
 
   document.addEventListener("dblclick", (event) => {
@@ -661,6 +834,7 @@
 
   // ---------------------------------------------------------------- after swaps
   document.addEventListener("htmx:afterSettle", () => {
+    let inserted = null;
     for (const list of document.querySelectorAll(LIST)) {
       // The menu is cloned from the list's template: rebuild it next time,
       // its texts may have changed (language setting).
@@ -705,6 +879,7 @@
         reveal(list, fresh);
         focusAfterSwap = null;
         focusRecord = null;
+        inserted = { list, row: fresh };
       }
     }
     document.querySelectorAll(LIST).forEach(applySelection);
@@ -724,6 +899,8 @@
       focusAfterSwap = null;
       focusRecord = null;
     }
+    restoreTyped();
+    if (inserted) replayKeys(inserted.list, inserted.row);
   });
 
   document.addEventListener("htmx:afterRequest", (event) => {
@@ -732,6 +909,8 @@
       const cell = element.closest(".sbl-cell");
       if (cell?.classList.contains("has-error")) {
         cell.classList.remove("has-error");
+        delete cell.dataset.error;
+        delete cell.dataset.warned;
         cell.removeAttribute("title");
       }
     }
@@ -807,8 +986,8 @@
   }
 
   const actions = {
-    insert: (list, row) => post(list, "insert/", { target: row?.dataset.pk || "", place: "after" }),
-    "insert-before": (list, row) => post(list, "insert/", { target: row?.dataset.pk || "", place: "before" }),
+    insert: (list, row) => insert(list, row, "after"),
+    "insert-before": (list, row) => insert(list, row, "before"),
     copy: (list, row) => clip(list, row, "copy"),
     cut: (list, row) => clip(list, row, "cut"),
     "paste-before": (list, row) => post(list, "paste/", { target: row?.dataset.pk || "", place: "before" }),
@@ -855,6 +1034,19 @@
     "move-up": (list, row) => moveStep(list, row, -1),
     "move-down": (list, row) => moveStep(list, row, +1),
   };
+
+  // These save by themselves (insert, edit), or change nothing on the screen or the server.
+  const NO_SAVE = ["insert", "insert-before", "edit", "select-all", "select-invert", "select-none"];
+
+  /** Every action from the menu or the keyboard: first save what is being typed. */
+  function run(action, list, row) {
+    if (!actions[action]) return;
+    if (NO_SAVE.includes(action)) { actions[action](list, row); return; }
+    whenSaved(list, (now) => {
+      const current = row && !row.isConnected ? document.getElementById(row.id) : row;
+      actions[action](now, current);
+    }, { force: ["delete", "undo", "redo"].includes(action) });
+  }
 
   function clip(list, row, op) {
     const ids = idsFor(list, row);
@@ -921,7 +1113,7 @@
       if (!item || item.disabled) return;
       const { list, row } = menuContext;
       closeMenu();
-      actions[item.dataset.action]?.(list, row);
+      run(item.dataset.action, list, row);
     });
     m.addEventListener("keydown", (event) => {
       const items = [...m.querySelectorAll("button:not(:disabled)")].filter((b) => b.offsetParent !== null);
@@ -1060,7 +1252,7 @@
     if (!action) return;
     if ((action === "undo" || action === "redo") && !undoOn(list)) return;   // undo is off: the page's own
     event.preventDefault();
-    actions[action](list, row);
+    run(action, list, row);
   });
 
   // ---------------------------------------------------------------- vertical drag & drop
@@ -1123,7 +1315,8 @@
       drag.moving.forEach((r) => r.classList.remove("is-moving"));
       document.documentElement.classList.remove("sbl-dragging");
       if (commit && drag.target) {
-        post(drag.list, "move/", { ids: drag.ids.join(","), target: drag.target.dataset.pk, place: drag.place });
+        const { ids, target, place } = drag;
+        whenSaved(drag.list, (now) => post(now, "move/", { ids: ids.join(","), target: target.dataset.pk, place }));
       }
     }
     drag = null;

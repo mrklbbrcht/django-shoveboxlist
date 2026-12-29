@@ -6,6 +6,11 @@
   numbered one level higher, among the comment's siblings. New option
   `ShoveboxConfig.unnumbered_types` (default `"C"`); set it to `""` to number every record
   type, as before, or if `C` means something else in your list (#5).
+- Text that was still being typed got lost when the next action came from the keyboard or the
+  menu (insert, shove, move, change the record type, …). Every action now saves that text first;
+  if the server refuses it, the action stops and the text stays. Keys pressed right after Insert
+  go to the new record. Quickly filling in several fields no longer gives a false "changed by
+  someone else" on a slow connection.
 - New option `ShoveboxConfig.insert_focus`: the column that gets the focus in a new record,
   e.g. `"description"`, so that you can insert and start typing. A new record outside the
   visible part of a scrolled list now scrolls into view.

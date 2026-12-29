@@ -158,6 +158,7 @@ class EditingTests(TestCase):
         )
         self.assertEqual(response.status_code, 422)
         self.assertContains(response, "has-error", status_code=422)
+        self.assertContains(response, "data-error", count=1, status_code=422)   # the script looks for it
 
     def test_only_configured_columns_are_editable(self):
         response = self.client.post(
