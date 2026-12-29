@@ -115,6 +115,10 @@ msgid "Level of %(number)s"
 msgstr "Niveau van %(number)s"
 
 #, python-format
+msgid "Level of this record (%(type)s)"
+msgstr "Niveau van dit record (%(type)s)"
+
+#, python-format
 msgid "%(type)s (click, Alt+T or Ctrl+↓: next; Ctrl+↑: previous)"
 msgstr "%(type)s (klik, Alt+T of Ctrl+↓: volgende; Ctrl+↑: vorige)"
 

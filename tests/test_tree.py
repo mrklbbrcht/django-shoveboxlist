@@ -44,6 +44,48 @@ def test_custom_numbering():
     assert [n.number for n in nodes] == ["1", "1.a", "1.b", "1.b.1"]
 
 
+def numbers(rows, **kw):
+    kw.setdefault("numbered", lambda r: r.kind != "C")
+    return [n.number for n in build(rows, **kw)[0]]
+
+
+def test_unnumbered_records_are_not_counted():
+    rows = [R(0, kind="T"), R(1, kind="T"), R(2, kind="C"), R(2), R(2)]
+    assert numbers(rows) == ["1", "1.1", "", "1.1.1", "1.1.2"]
+    assert numbers(rows, numbered=lambda r: True) == ["1", "1.1", "1.1.1", "1.1.2", "1.1.3"]
+
+
+def test_records_under_an_unnumbered_record_count_with_its_siblings():
+    assert numbers([R(0, kind="T"), R(1), R(1, kind="C"), R(2), R(1)]) == ["1", "1.1", "", "1.2", "1.3"]
+    # a branch under a comment, and a comment under a comment
+    rows = [R(0), R(0, kind="C"), R(1), R(2), R(1, kind="C"), R(2), R(3), R(0)]
+    assert numbers(rows) == ["1", "", "2", "2.1", "", "3", "3.1", "4"]
+
+
+def test_list_starting_with_an_unnumbered_record():
+    assert numbers([R(0, kind="C"), R(0), R(1)]) == ["", "1", "1.1"]
+    assert numbers([R(0, kind="C"), R(1), R(2), R(0)]) == ["", "1", "1.1", "2"]
+
+
+def test_numbering_function_is_not_called_for_unnumbered_records():
+    seen = []
+    numbers([R(0), R(0, kind="C")], numbering=lambda path, item: seen.append(item.kind) or "x")
+    assert seen == ["N"]
+
+
+def test_unnumbered_records_keep_level_and_subtotals():
+    nodes, totals = build([R(0, kind="C"), R(1, Decimal("5"))], numbered=lambda r: r.kind != "C")
+    assert [n.level for n in nodes] == [0, 1]
+    assert nodes[0].subtotals["amount"] == 5 and totals["amount"] == 5
+
+
+def test_collapsed_unnumbered_record_knows_the_numbers_it_hides():
+    rows = [R(0, kind="C", collapsed=True), R(1), R(2), R(1, kind="C"), R(2), R(0)]
+    nodes, _ = build(rows, numbered=lambda r: r.kind != "C")
+    assert [n.number for n in nodes] == ["", "1", "1.1", "", "2", "3"]
+    assert nodes[0].hidden_numbers == 2
+
+
 def test_has_children_and_collapse():
     rows = [R(0), R(1, collapsed=True), R(2), R(3), R(1), R(0)]
     nodes, _ = build(rows)

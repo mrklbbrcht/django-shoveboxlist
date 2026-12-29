@@ -1,5 +1,5 @@
 {% load i18n %}<div class="sbl-row{% if row.cut %} is-cut{% endif %}" role="row" tabindex="-1" id="{{ row.dom_id }}"{% if row.pk == focus_pk %} data-autofocus{% endif %} data-pk="{{ row.pk }}" data-level="{{ row.level }}"
-     data-type="{{ row.recordtype }}" aria-level="{{ row.aria_level }}"
+     data-type="{{ row.recordtype }}"{% if not row.numbered %} data-unnumbered="{{ row.hidden_numbers }}"{% endif %} aria-level="{{ row.aria_level }}"
      {% if row.has_children %}aria-expanded="{{ row.collapsed|yesno:'false,true' }}"{% endif %}
      style="--level: {{ row.level }};">
   {% if editing %}
@@ -7,7 +7,7 @@
   <input type="hidden" id="{{ row.dom_id }}-only" name="only" value="">
   <input type="range" class="sbl-shove" id="{{ row.dom_id }}-level" name="level"
          min="0" max="{{ max_level }}" step="1" value="{{ row.level }}"
-         aria-label="{% blocktranslate with number=row.number %}Level of {{ number }}{% endblocktranslate %}" title="{% translate "Shove: drag, or Ctrl+←/→ or Alt+←/→ (Shift: without what is under it)" %}"
+         aria-label="{% if row.number %}{% blocktranslate with number=row.number %}Level of {{ number }}{% endblocktranslate %}{% else %}{% blocktranslate with type=row.type_label %}Level of this record ({{ type }}){% endblocktranslate %}{% endif %}" title="{% translate "Shove: drag, or Ctrl+←/→ or Alt+←/→ (Shift: without what is under it)" %}"
          hx-post="{{ urls.base }}{{ row.pk }}/level/" hx-trigger="change"
          hx-include="#{{ row.dom_id }}-v, #{{ row.dom_id }}-only"
          hx-target="#{{ dom_id }}" hx-swap="outerHTML">

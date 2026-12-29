@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Comments (type `C`) no longer get a number and are not counted; records under a comment are
+  numbered one level higher, among the comment's siblings. New option
+  `ShoveboxConfig.unnumbered_types` (default `"C"`); set it to `""` to number every record
+  type, as before, or if `C` means something else in your list (#5).
+- Popup with crispy-forms (#4): the template comment is no longer shown, `Row`/`Column` are side
+  by side, and values in a `FloatingField` are no longer cut off.
+
 ## 2.0.0
 
 The first final release of version 2: a rewrite on [htmx](https://htmx.org), in which every

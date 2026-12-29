@@ -160,17 +160,28 @@
 
 
   /** Live preview of the default numbering (1, 1.1, 1.1.2) while shoving.
-   *  The server sends the real numbers when the grip is released. */
+   *  The server sends the real numbers when the grip is released.
+   *  Same rule as tree.build_tree: a record with data-unnumbered has no number and is
+   *  not counted; what is under it is numbered one level higher. The value is how many
+   *  numbers its collapsed branch takes. */
   function previewNumbers(list) {
     if (list.dataset.numbering !== "dotted") return;
     const counters = [];
+    const unnumbered = [];       // levels of the unnumbered records this one is under
     for (const row of list.querySelectorAll(ROW)) {
       const level = Number(row.style.getPropertyValue("--level") || row.dataset.level);
-      counters.length = Math.min(counters.length, level + 1);
-      if (counters.length === level + 1) counters[level] += 1;
-      else { while (counters.length < level) counters.push(1); counters.push(1); }
+      while (unnumbered.length && unnumbered[unnumbered.length - 1] >= level) unnumbered.pop();
+      const depth = level - unnumbered.length;
+      const skip = row.dataset.unnumbered !== undefined;
+      const count = skip ? Number(row.dataset.unnumbered) : 1;
+      if (skip) unnumbered.push(level);
+      if (count) {
+        counters.length = Math.min(counters.length, depth + 1);
+        while (counters.length < depth) counters.push(1);
+        counters[depth] = (counters[depth] || 0) + count;
+      }
       const number = row.querySelector(".sbl-number");
-      if (number) number.textContent = counters.join(".");
+      if (number) number.textContent = skip ? "" : counters.join(".");
     }
   }
 

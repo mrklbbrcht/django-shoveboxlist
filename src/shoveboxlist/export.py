@@ -33,6 +33,7 @@ def export_rows(config, request, parent):
         items,
         level_of=lambda item: getattr(item, config.level_field),
         numbering=config.numbering,
+        numbered=config.is_numbered,
         sums=sums,
         max_level=config.max_level,
     )

@@ -45,6 +45,8 @@ class Node:
     has_children: bool = False
     collapsed: bool = False
     hidden: bool = False          # inside a collapsed branch
+    numbered: bool = True         # False: no number and not counted (path is then empty)
+    hidden_numbers: int = 0       # collapsed and not numbered: numbers its hidden branch takes here
     subtotals: dict[str, Decimal] = field(default_factory=dict)
 
 
@@ -54,6 +56,7 @@ def build_tree(
     level_of: Callable[[Any], int],
     collapsed_of: Callable[[Any], bool] = lambda item: False,
     numbering: Callable[[Sequence[int], Any], str] = dotted,
+    numbered: Callable[[Any], bool] = lambda item: True,
     sums: dict[str, Callable[[Any], Decimal | None]] | None = None,
     max_level: int | None = None,
 ) -> tuple[list[Node], dict[str, Decimal]]:
@@ -62,6 +65,10 @@ def build_tree(
     ``sums`` maps a name to a function returning the value a record
     contributes (or ``None``). Each node gets the sum of its branch in
     ``node.subtotals``; the grand totals are returned separately.
+
+    Records for which ``numbered`` is false get no number and are not counted.
+    What is under them is numbered one level higher, in the sequence of the
+    unnumbered record's own siblings, so numbers stay unique and without gaps.
     """
     items = list(items)
     levels = normalize_levels([level_of(i) for i in items], max_level)
@@ -69,26 +76,40 @@ def build_tree(
 
     nodes: list[Node] = []
     counters: list[int] = []
+    unnumbered: list[int] = []    # levels of the unnumbered records this one is under
+    depths: list[int] = []        # level in the numbering
     for index, (item, level) in enumerate(zip(items, levels)):
-        del counters[level + 1:]
-        if len(counters) == level + 1:
-            counters[level] += 1
+        while unnumbered and unnumbered[-1] >= level:
+            unnumbered.pop()
+        depth = level - len(unnumbered)
+        depths.append(depth)
+        if numbered(item):
+            del counters[depth + 1:]
+            if len(counters) == depth + 1:
+                counters[depth] += 1
+            else:
+                counters.append(1)
+            path = tuple(counters)
+            node = Node(item=item, index=index, level=level, path=path)
+            node.number = numbering(path, item)
         else:
-            counters.append(1)
-        path = tuple(counters)
-        node = Node(item=item, index=index, level=level, path=path)
-        node.number = numbering(path, item)
+            unnumbered.append(level)
+            node = Node(item=item, index=index, level=level, path=(), numbered=False)
         node.collapsed = bool(collapsed_of(item))
         node.subtotals = {name: Decimal(0) for name in sums}
         nodes.append(node)
 
     # children + collapsed branches
     hide_below: int | None = None
+    closed = None                 # the collapsed record that hides the current one
     for i, node in enumerate(nodes):
         node.has_children = i + 1 < len(nodes) and nodes[i + 1].level > node.level
         if hide_below is not None and node.level > hide_below:
             node.hidden = True
+            if not closed.numbered and node.numbered and depths[i] == depths[closed.index]:
+                closed.hidden_numbers += 1
             continue
+        closed = node
         hide_below = node.level if (node.collapsed and node.has_children) else None
 
     # subtotals: every value is added to the record itself and all its ancestors

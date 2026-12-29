@@ -194,6 +194,7 @@ pages already load htmx. If you include the URLs inside an app namespace, tell t
 | `types` | Item / Title / Comment | record types: key → label |
 | `max_level` | `6` | deepest level |
 | `numbering` | `dotted` | `f(path, item) -> str`; `path` is a tuple such as `(1, 2, 3)` |
+| `unnumbered_types` | `"C"` | record types without a number, not counted, e.g. `"CX"`; `""` numbers every type |
 | `number_label`, `number_width` | `"#"`, `"9ch"` | the number column |
 | `indent` | `"1.5rem"` | one step of indentation |
 | `form` | generated from the editable columns | the ModelForm behind the cells, the autosave and the popup |

@@ -1,4 +1,5 @@
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth.models import User
 from django.test import Client, TestCase
@@ -6,7 +7,9 @@ from django.urls import reverse
 
 from unittest import mock
 
+import shoveboxlist
 from shoveboxlist import undo
+from shoveboxlist.export import export_rows
 from shoveboxlist.models import UndoStep
 from shoveboxlist.signals import records_changed
 
@@ -32,11 +35,44 @@ class QuoteLinesTests(TestCase):
 
     def test_build_numbers_and_totals(self):
         ctx = QuoteLines.build(None, self.quote)
-        self.assertEqual([r.number for r in ctx["rows"]], ["1", "1.1", "1.2", "2"])
+        self.assertEqual([r.number for r in ctx["rows"]], ["1", "1.1", "1.2", ""])
         amount = [c for c in ctx["rows"][0].cells if c.column.name == "amount"][0]
         self.assertIn("is-subtotal", amount.css)
         self.assertEqual(ctx["footer"][-1].column.name, "amount")
         self.assertTrue(ctx["footer"][-1].text)
+
+    def test_every_type_numbered_when_unnumbered_types_is_empty(self):
+        with mock.patch.object(QuoteLines, "unnumbered_types", ""):
+            ctx = QuoteLines.build(None, self.quote)
+        self.assertEqual([r.number for r in ctx["rows"]], ["1", "1.1", "1.2", "2"])
+
+    def test_comment_and_back_renumbers_the_list(self):
+        cabinet = QuoteLine.objects.get(description="Base cabinet")
+        url = reverse("kitchen:quotelines:type", kwargs={"parent_pk": self.quote.pk, "pk": cabinet.pk})
+        for version, (kind, expected) in enumerate(
+                [("C", ["1", "", "1.1", ""]), ("N", ["1", "1.1", "1.2", ""])]):
+            response = self.client.post(url, {"type": kind, "version": version})
+            self.assertEqual(response.status_code, 200)
+            ctx = QuoteLines.build(None, self.quote)
+            self.assertEqual([r.number for r in ctx["rows"]], expected)
+
+    def test_unnumbered_record_in_the_html(self):
+        url = reverse("kitchen:quotelines:list", kwargs={"parent_pk": self.quote.pk})
+        response = self.client.get(url)
+        self.assertContains(response, 'data-unnumbered="0"', count=1)
+        self.assertContains(response, 'aria-label="Level of this record (Comment)"', count=1)
+        self.assertContains(response, 'aria-label="Level of 1.2"', count=1)
+
+    def test_export_leaves_the_number_of_a_comment_empty(self):
+        _headers, rows, _totals = export_rows(QuoteLines, None, self.quote)
+        self.assertEqual([r["number"] for r in rows], ["1", "1.1", "1.2", ""])
+
+    def test_templates_have_no_multiline_short_comments(self):
+        # Django shows a {# #} comment that spans lines as text (it was in dialog_crispy.html)
+        folder = Path(shoveboxlist.__file__).parent / "templates"
+        for template in folder.rglob("*.html"):
+            for line in template.read_text(encoding="utf-8").splitlines():
+                self.assertEqual(line.count("{#"), line.count("#}"), f"{template.name}: {line}")
 
     def test_previous_type_is_the_reverse_of_next_type(self):
         for key in QuoteLines.types:
@@ -56,7 +92,7 @@ class QuoteLinesTests(TestCase):
     def test_collapsed_branch_is_hidden(self):
         QuoteLine.objects.filter(description="Materials").update(collapsed=True)
         ctx = QuoteLines.build(None, self.quote)
-        self.assertEqual([r.number for r in ctx["rows"]], ["1", "2"])
+        self.assertEqual([r.number for r in ctx["rows"]], ["1", ""])
 
     def test_list_endpoint_renders_fragment(self):
         url = reverse("kitchen:quotelines:list", kwargs={"parent_pk": self.quote.pk})

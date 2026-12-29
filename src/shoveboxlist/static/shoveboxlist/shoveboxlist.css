@@ -326,16 +326,20 @@ input.sbl-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0
 }
 .sbl-dialog::backdrop { background: rgba(0, 0, 0, 0.3); }
 .sbl-form-title { margin: 0 0 1rem; font-size: 1.1rem; }
-.sbl-form > div:not(.sbl-form-buttons) { display: grid; gap: 0.2rem; margin-bottom: 0.7rem; }
+/* With crispy-forms, Bootstrap does the layout and the padding of the fields.
+   :where() keeps the specificity as low as without the exception. */
+.sbl-form:where(:not(.sbl-form-crispy)) > div:not(.sbl-form-buttons) { display: grid; gap: 0.2rem; margin-bottom: 0.7rem; }
 .sbl-form input:not([type="hidden"]):not([type="checkbox"]),
 .sbl-form select,
 .sbl-form textarea {
-  padding: 0.35rem 0.45rem;
   border: 1px solid var(--sbl-border);
   border-radius: var(--sbl-radius-sm);
   background: var(--sbl-bg);
   color: var(--sbl-fg);
   font: inherit;
+}
+.sbl-form:where(:not(.sbl-form-crispy)) :is(input:not([type="hidden"]):not([type="checkbox"]), select, textarea) {
+  padding: 0.35rem 0.45rem;
 }
 .sbl-form textarea { width: 100%; min-height: 4.5em; resize: vertical; box-sizing: border-box; }
 .sbl-form .errorlist { margin: 0; padding: 0; list-style: none; color: var(--sbl-danger); font-size: 0.9em; }

@@ -213,6 +213,8 @@ class Row:
     cut: bool = False        # on the clipboard, waiting to be pasted elsewhere
     cells: list[Cell] = field(default_factory=list)
     previous_type: str = ""   # for Ctrl+↑ (the record type before this one)
+    numbered: bool = True
+    hidden_numbers: int = 0   # for the live preview: see tree.Node
 
     @property
     def aria_level(self) -> int:
@@ -239,6 +241,7 @@ class ShoveboxConfig:
     number_width = "9ch"
     indent = "1.5rem"
     numbering: Callable = staticmethod(dotted)   # f(path, item) -> str
+    unnumbered_types = "C"                   # no number, not counted; "" = number every record type
     # The single source for editing: its widgets render the cells, its fields and
     # clean_<field>() methods validate the autosave, and it is the popup editor (with
     # a crispy FormHelper if you like). Default: generated from the editable columns.
@@ -351,6 +354,11 @@ class ShoveboxConfig:
     @classmethod
     def type_of(cls, item) -> str:
         return getattr(item, cls.type_field, "") or ""
+
+    @classmethod
+    def is_numbered(cls, item) -> bool:
+        recordtype = cls.type_of(item)
+        return not recordtype or recordtype not in cls.unnumbered_types
 
     @classmethod
     def next_type(cls, recordtype: str) -> str:
@@ -852,6 +860,7 @@ class ShoveboxConfig:
             level_of=lambda item: getattr(item, cls.level_field),
             collapsed_of=lambda item: getattr(item, cls.collapsed_field, False),
             numbering=cls.numbering,
+            numbered=cls.is_numbered,
             sums=sums,
             max_level=cls.max_level,
         )
@@ -900,6 +909,8 @@ class ShoveboxConfig:
                     next_type=cls.next_type(rtype),
                     previous_type=cls.previous_type(rtype),
                     number=node.number,
+                    numbered=node.numbered,
+                    hidden_numbers=node.hidden_numbers,
                     has_children=node.has_children,
                     collapsed=node.collapsed and node.has_children,
                     version=getattr(item, cls.version_field, 0),
