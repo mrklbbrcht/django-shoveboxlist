@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 2.1.0
+
+There are no new migrations. If you load the scripts yourself instead of with
+`{% shoveboxlist_media %}`, add `shoveboxlist/vendor/Sortable.min.js` before `shoveboxlist.js`.
 
 - The grip now also moves records up or down, like the number already did: one record or the whole
   selection, with everything under them. Sideways it still shoves: a vertical dead zone, and the
