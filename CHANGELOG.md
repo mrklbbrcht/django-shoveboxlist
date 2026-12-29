@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.0.1
+
+Recommended for everyone on 2.0.0: it could lose text that was still being typed.
+
+**Changes existing lists:** records of type `C` (comments) no longer have a number, so the
+records after them are numbered differently. To keep the numbering of 2.0.0, set
+`unnumbered_types = ""` in your `ShoveboxConfig`. There are no new migrations.
 
 - Comments (type `C`) no longer get a number and are not counted; records under a comment are
   numbered one level higher, among the comment's siblings. New option
